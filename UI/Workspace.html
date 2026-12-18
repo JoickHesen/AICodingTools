@@ -1,0 +1,179 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>弧光工作台</title><style>
+*{box-sizing:border-box}body{margin:0;background:var(--background,#0e1119);color:var(--foreground,#e8ecf7);font-family:var(--font-sans,"Segoe UI","Microsoft YaHei UI",sans-serif)}
+#app{--bg:#12151e;--rail:#191c26;--light:#232735;--border:#303443;--dim:#949db2;--p:#b8a5ff;--white:#eef1fb;--purple:#332e4b;--green:#69d8bd;--blue:#74b7ff;--gold:#ffc182;--left:clamp(220px,17.5%,288px);--right:clamp(264px,20%,335px);position:relative;background:var(--bg);color:var(--white);user-select:none;overflow:hidden;border-radius:var(--radius,12px);font:13px/1.52 "Segoe UI","Microsoft YaHei UI","Microsoft YaHei",sans-serif;color-scheme:dark}
+#app *{scrollbar-width:thin;scrollbar-color:#393d4b transparent}
+button,input,select{background:none;border:0;font:inherit;color:inherit;outline:none;min-width:0}
+button,select{cursor:pointer}button{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:7px 11px;border-radius:7px;white-space:nowrap;color:#c7ccdc;transition:background .15s}
+button:hover{color:white;background:#ffffff0d}button:disabled{opacity:.4;pointer-events:none}button:focus-visible,input:focus-visible,select:focus-visible{outline:1px solid var(--p)}
+svg{display:block;flex:none}.ico{width:17px;height:17px;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;fill:none}
+.i{height:29px;width:29px;padding:0;color:#99a2b7;flex:none}.i.on,.selected{color:#ccbbff;background:#aa8bff20}
+h1,h2,h3,p{margin:0}h1{font-size:19px}h2{font-size:15px}h3{font-size:13px}h1,h2,h3,b,strong{font-weight:600}
+.dim,small{color:var(--dim)}small,.small{font-size:12px}.xs{font-size:11px}.purple{color:var(--p)}.gold{color:var(--gold)}
+.row,.between,header,nav,.brand,.find,.tags,.status,.seg,.head,.item,.tools,.title,.box,.treehead,.badge,.sectiontitle{display:flex;align-items:center;gap:9px}
+.between,.head,.status,.treehead,.sectiontitle{justify-content:space-between}.grow{flex:1;min-width:0}.cut{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;display:block}.mono,kbd{font:12px/1.5 "Cascadia Mono",Consolas,monospace;font-variant-numeric:tabular-nums}
+.vl{width:1px;height:18px;background:#343946;flex:none}.chip{border-radius:5px;padding:3px 8px;background:#292d3b;color:#bac3d6;font-size:11px;white-space:nowrap}.soft{background:#242834;border:1px solid #393e4b;color:#dfe3ef;font-size:12px}.soft:hover{background:#313747}.primary{background:var(--p);color:#221b37;font-weight:600}.primary:hover{background:#cbbdff;color:#15101e}
+header{height:64px;border-bottom:1px solid var(--border);padding:0 19px;gap:16px;background:#151721}
+.brand{width:calc(var(--left) - 29px);font-size:19px;letter-spacing:1.5px;font-weight:650;gap:10px}.brand small{font:600 10px "Segoe UI",sans-serif;letter-spacing:1.9px;color:#858da5}
+nav{height:100%;gap:22px}nav button{height:100%;padding:0 6px;position:relative;font-size:14px;border-radius:0;gap:9px;color:#adb6c9}nav button:hover{background:none}nav .on{color:#c7b9ff;font-weight:600}nav .on:after{content:'';position:absolute;left:5px;right:5px;bottom:0;background:var(--p);height:3px;border-radius:2px 2px 0 0}nav .ico{width:18px;height:18px}
+.dot{display:inline-block;width:7px;height:7px;background:var(--green);border-radius:50%;flex:none}
+#bell{position:relative}#bell:after{position:absolute;content:'';top:3px;right:5px;background:#f5b165;width:6px;height:6px;border:2px solid #151721;border-radius:100%}#bell.done:after{display:none}
+#space{height:clamp(720px,54vw,938px)}.page{height:100%;display:none;grid-template-columns:var(--left) minmax(0,1fr) var(--right)}.page.visible{display:grid}
+aside,section,main{min-width:0;min-height:0;overflow:auto}aside,section{background:var(--rail)}aside{border-right:1px solid var(--border)}section{border-left:1px solid var(--border)}main{display:flex;flex-direction:column;overflow:hidden}
+.head{height:54px;border-bottom:1px solid var(--border);padding:0 16px;flex:none;gap:6px}
+.searcharea{padding:0 14px 12px}.find{gap:7px;padding:8px 10px;background:#11141c;border:1px solid #303443;border-radius:7px;color:#8b93a8}.find:focus-within{border-color:var(--p)}.find input{padding:0;font-size:12px;color:#e3e6f0;flex:1;outline:0}.find .ico{width:15px;height:15px}.find kbd{font-size:10px;padding:0 4px;border:1px solid #393d4d;border-radius:4px}
+.seg{display:flex;gap:3px;border-radius:8px;background:#10121b;padding:3px}.seg button{padding:5px 10px;flex:1;gap:6px;color:#9da6bc;font-size:12px;border-radius:5px}.seg button.on{background:#303447;color:#eeeaff;box-shadow:0 1px 2px #0003}.seg .ico{width:14px;height:14px}
+.status{height:32px;padding:0 17px;background:#13151f;border-top:1px solid var(--border);font-size:11px;color:#929cb2}.status .ico{width:14px;height:14px}.status .row{gap:9px}.status .vl{height:13px}
+.pad{padding:17px}.unit{padding:16px 17px;border-bottom:1px solid var(--border)}.sectiontitle{margin:0 0 12px;color:#e4e7f1}
+.folderhead{padding:16px 16px 9px}.tree{padding:0 9px}.treehead{width:100%;font-size:12px;color:#a6aec0;padding:10px 6px 6px;justify-content:flex-start;gap:6px}.treehead .ico{height:14px;width:14px}.treehead .mono{color:#788399;font-size:11px;margin-left:auto}
+.item{display:flex;width:100%;gap:9px;justify-content:flex-start;border-radius:6px;text-align:left;padding:8px 9px;min-width:0;font-size:12px}.item .ico{width:16px;height:16px}.item.on{background:#b39bff1e;color:#d7caff}
+.badge{background:color-mix(in srgb,var(--c) 13%,transparent);color:var(--c);border-radius:6px;justify-content:center;height:24px;width:24px;flex:none;font-size:10px;font-weight:650}
+.badge .ico{width:15px;height:15px}.badge.lg{height:38px;width:38px;border-radius:9px;font-size:14px}.badge.lg .ico{width:21px;height:21px}
+#pop{display:none;align-items:center;justify-content:center;position:absolute;inset:0;z-index:20;background:#060910b8}
+#dialog{max-height:85%;overflow:auto;padding:21px 23px;width:540px;background:#1c202e;border:1px solid #3c4256;box-shadow:0 20px 60px #0007;border-radius:14px}#dialog p{color:#b6bed2;margin:16px 0;line-height:1.8}#dialog .box{padding:14px;background:#12151f;border:1px solid #2e3346;border-radius:8px;margin:13px 0}
+#toast{background:#26293b;border:1px solid #50506b;position:absolute;left:50%;transform:translateX(-50%);bottom:52px;color:#e9e6f9;padding:10px 19px;border-radius:10px;z-index:45;opacity:0;pointer-events:none;transition:opacity .15s;box-shadow:0 4px 15px #0005}
+
+html,body{height:100%;overflow:hidden;background:#11141d}
+#app{height:100%;display:flex;flex-direction:column;--left:clamp(218px,17.2%,308px);--right:clamp(334px,26.2%,470px);border-radius:0;font-size:13.5px}header{flex:none;background:#151821;height:64px}nav button{padding:0 8px;gap:7px}nav button .chip{font-size:10px;font-weight:400;background:#272b39;color:#96a0b8;padding:2px 5px}nav .on .chip{background:#393254;color:#d7caff}
+#desk{display:grid;grid-template-columns:var(--left) minmax(0,1fr) var(--right);flex:1;min-height:0}#desk section,#desk main{display:flex;flex-direction:column;min-height:0;min-width:0}#desk main{background:#12151f;padding:20px 22px 0;overflow:auto}#desk section{overflow:hidden}
+#app .status{flex:none;gap:15px;font-size:11.5px}#app .status .ico{width:14px;height:14px}#app .status button{font-size:11.5px;color:var(--dim);padding:3px}
+#app button:disabled{opacity:.37;pointer-events:none}
+#app .i{cursor:pointer}#app .soft{border-radius:7px;font-size:12.5px}
+aside .head{border-bottom:0;height:55px}
+#dirs{padding:0 9px 12px;overflow-x:auto}#dirs .item{padding:7px 9px 7px 0;font-size:13px;gap:7px;min-height:36px;text-align:left}#dirs .root{font-weight:600}#dirs .item.on{background:#312e49;color:#d7c9ff}
+#dirs .item .toggleDir{width:18px;height:20px;display:flex;align-items:center;justify-content:center;flex:none;margin-right:-4px}#dirs .item .toggleDir .ico{height:13px;color:#939cb1}
+#dirs .item>.ico{color:#e5b879}#dirs .root>.ico{color:#b9a5ff}
+#dirs .mono{color:#919bb1;font-size:11px}
+.sidebox{padding:18px 14px;border-top:1px solid var(--border)}.sidebox .item{font-size:12.5px;padding:8px 4px}.sidebox .item>.ico{color:#a5aed0}
+#crumb{display:flex;flex-wrap:wrap;align-items:center;min-width:0;gap:2px;max-height:57px;overflow:auto}
+#crumb button{padding:4px 6px;font-size:12px;max-width:165px}#crumb .ico{width:12px;height:12px;color:#777e92}
+#crumb button:last-child{color:#d2c5ff}#history{gap:5px;margin-bottom:17px;flex:none}
+#history .i{height:27px;width:25px}#history .vl{margin:0 4px}
+#recent{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px;margin:11px 0 20px}
+.recent{display:block;text-align:left;border:1px solid #2d3242;border-radius:10px;padding:12px 13px;background:linear-gradient(130deg,color-mix(in srgb,var(--c) 7%,#191c29),#181b27);overflow:hidden}
+.recent:hover{border-color:var(--c);background:#222637}.recent .top{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.recent b{font-size:12.5px;color:#dde3f3}.recent small{font-size:11px}.recent .badge{width:31px;height:31px}.recent .badge .ico{width:18px;height:18px}.recent .top>.ico{width:14px;height:14px;color:#8891a8}
+#loc{font-size:11.5px;letter-spacing:.05px;color:#959db4;text-align:left;user-select:text}.bar{display:flex;align-items:center;gap:7px;margin:17px 0 12px}
+.bar .find{padding:7px 8px;gap:6px;min-width:82px;flex:1}.bar .seg{flex:none}.bar .seg button{padding:5px 9px}
+#deep{flex:none;font-size:12px;color:#aab2c7;display:flex;align-items:center;gap:3px;cursor:pointer}
+input[type=checkbox]{accent-color:var(--p);cursor:pointer}
+#filebox{border:1px solid var(--border);background:#191d27;border-radius:11px;overflow:auto;min-height:170px;flex:1}
+#filebox .file{display:grid;grid-template-columns:minmax(0,1fr) 11% 18% 12% 28px;align-items:center;padding:11px 11px 11px 15px;gap:7px;border-bottom:1px solid #2b303e;text-align:left;color:#bdc5d5;font-size:12px;cursor:pointer}
+#filebox .file:hover{background:#222737}#filebox .file.chosen{background:#312e48;box-shadow:inset 3px 0 #b39fff}#filebox .file .row{min-width:0}#filebox .file .fname{font-size:13px;color:#e1e5ef}.file .badge{width:28px;height:28px}.file .badge .ico{width:17px;height:17px}
+#filebox .file .i{width:24px;height:24px}#filebox .file.fh{position:sticky;top:0;z-index:2;background:#202431;cursor:default;padding-top:7px;padding-bottom:7px}
+.file.fh button{padding:2px 0;font-size:11.5px;justify-content:flex-start;color:#9fa9c1}.file.fh button.sort{color:#c9bdf8}.file small{font-size:11.5px}
+#selection{min-height:52px;gap:6px;flex:none}#selection button{padding:6px 5px;color:#c5c8da;font-size:12px}#selection .ico{width:15px;height:15px}
+#jobarea{display:flex;flex-direction:column;max-height:43%;min-height:165px;flex:none;padding:16px 17px 12px;border-bottom:1px solid #34394a}#jobarea h2,#mailarea h2{gap:7px;font-size:15px}
+#jobarea h2 .ico,#mailarea h2 .ico{color:var(--p);width:17px}#mailarea{display:flex;flex-direction:column;min-height:0;flex:1;padding:15px 16px 10px}
+#add{display:flex;align-items:center;margin:10px 0 6px;gap:5px;padding:4px 7px 4px 9px;background:#11141e;border-radius:7px;border:1px solid #303645}#add:focus-within{border-color:#9a88ec}#add input{width:100%;font-size:12.5px;outline:0}
+#add .i{height:24px;width:24px;color:var(--p)}#add input::placeholder,.find input::placeholder{color:#78829a}
+.job{display:flex;align-items:center;gap:8px;text-align:left;min-height:37px;padding:7px 1px;font-size:12.5px}.job input{margin:0;width:15px;height:15px;flex:none}.job button{padding:1px;text-align:left;justify-content:flex-start;white-space:normal;overflow-wrap:anywhere}
+.job.done button{color:#8991a8;text-decoration:line-through}.job .ico{color:#b59bf8;width:14px;height:14px}
+.job .chip{padding:1px 5px}.job .over{color:#ff989a;background:#472933}
+#joblist,#mail{overflow:auto;min-height:0;overscroll-behavior:contain}#joblist .job b{font-weight:400}
+#notifytabs{margin:11px 0 10px}#notifytabs button{padding:5px 4px}
+#mail{flex:1}
+#mailTools{margin:0 0 10px}#mailTools select,#jobsView{border:0;font-size:11.5px;color:#a6afc6;padding:1px;background:#191d27}
+.msg{display:block;width:100%;white-space:normal;text-align:left;background:#1e222f;border:1px solid #303646;border-radius:9px;padding:11px 12px;margin:0 0 9px;font-size:12.5px}
+.msg:hover{background:#282c3e;border-color:#595874}.msg .badge{width:21px;height:21px}.msg .badge .ico{width:14px;height:14px}.msg .row{gap:7px}.msg .bt{margin-bottom:7px}.msg .cut{color:#e4e8f4;font-weight:550}.msg .summary{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.65;color:#969fb6;font-size:12px;margin-top:5px;overflow-wrap:anywhere}
+.msg .chip{padding:1px 6px;font-size:11px}.msg.wait{background:#2e2627;border-color:#5c4440}.msg.read{opacity:.69}
+.msg .dot{width:5px;height:5px;background:#a895ff}#syncstamp{font-size:11px;color:#8d98b4;margin-top:5px}
+.fav .ico{color:#ffc379;fill:currentColor}
+#pop{z-index:45;background:#050712a3}#dialog{max-height:88%;padding:20px 22px;overflow:auto;width:min(540px,90%);overflow-wrap:anywhere}
+#dialog .form{display:flex;flex-direction:column;gap:7px;margin:13px 0;color:#b3bbd1;font-size:12px}
+#dialog .box{word-break:break-all;user-select:text}#dialog p{white-space:pre-wrap;user-select:text}
+#dialog .inp{color:#e3e7f3;background:#12151e;border:1px solid #393f52;border-radius:7px;padding:9px 10px;width:100%;font:13px/1.6 "Segoe UI","Microsoft YaHei",sans-serif;resize:vertical}
+#dialog .body{max-height:45vh;overflow:auto;padding:13px 14px;border:1px solid #30394c;background:#12151d;border-radius:9px;font-size:13px;line-height:1.75;color:#d6dded}
+#dialog .end{display:flex;align-items:center;justify-content:flex-end;gap:9px;margin-top:18px;flex-wrap:wrap}.danger{color:#ff979d}.warn{color:#ffbe7a}.empty{padding:30px 15px;text-align:center;color:#929bb1;line-height:1.8;font-size:13px}.empty .ico{margin:0 auto 12px;width:28px;height:28px}
+.menu{display:none;z-index:40;background:#212636;min-width:200px;padding:5px;box-shadow:0 9px 30px #0008;border-radius:9px;border:1px solid #3f4357;position:fixed}
+.menu .item{font-size:13px;padding:8px 11px}#toast{font-size:13px;max-width:65%;z-index:60;overflow-wrap:anywhere;text-align:center}
+.demo{display:none;border:0;width:100%;min-height:0;flex:1;background:#12151e}#app.inDemo #desk,#app.inDemo .status{display:none}
+#app.compact .bar .seg button{padding:5px 6px}#app.compact #desk main{padding:15px 15px 0}#app.compact .recent{padding:10px}
+#app.compact .file .fname{font-size:12.5px}#app.compact .recent .top{margin-bottom:7px}#app.compact #jobarea{padding:12px 13px}
+@media(max-height:780px){#recent{margin-bottom:14px}.recent .top{margin-bottom:6px}.recent{padding:9px 12px}#desk main{padding-top:13px}#history{margin-bottom:12px}#app header{height:55px}.bar{margin-top:11px}.recent .badge{width:25px;height:25px}.file .fname{font-size:12.5px}}
+.bt{display:flex;align-items:center;justify-content:space-between;gap:9px}
+#desk #mail .msg .bt{gap:5px}
+#desk section .bt h2{white-space:nowrap}
+#desk .bar .seg{max-width:100%;flex-wrap:wrap}
+#desk .bar #kinds{min-width:0}
+#desk main .file .fname{font-size:13px}
+#desk #selection{min-height:44px}
+#desk #selection .cut{max-width:250px}
+#desk .file.fh button{font-size:11px}
+#desk .sidebox{padding:14px}
+#app #dirs .item{min-height:34px;padding-top:6px;padding-bottom:6px}
+#app #desk .job{padding:4px 1px}
+#app .recent{padding:10px 12px}
+#app #desk .recent .top{margin-bottom:7px}
+#app .mono{overflow-wrap:anywhere}
+#app .file .row{overflow:hidden}
+#app #source{max-width:130px}
+#app #notifytabs button{padding:5px}
+#app #dialog .bt{margin-bottom:14px}
+#app #dialog h2{overflow-wrap:anywhere}
+#app .status button{flex:none}
+#app .menu{box-shadow:0 6px 30px #0006}
+#app .job .grow b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;text-align:left}
+#app .cut.grow{text-align:left}
+#app #mailTools select{font-size:12px}
+#app #jobCount{font-size:11px}
+#app .item small{flex:none}
+#app #filebox .file{padding:9px 11px 9px 13px}
+#app #filebox .file.fh{padding-top:7px;padding-bottom:7px}
+#app #filebox .file .menu{padding:0}
+#app #dirs .item .cut{max-width:100%}
+#app #jobarea .bt{gap:4px}
+#app #quick{padding:2px}
+#app #activity{max-width:45vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#app .demo{min-height:0}
+</style></head><body><div id="app"><header><div class="brand"><svg viewBox="0 0 38 38" width="34" height="34" aria-hidden="true"><defs><linearGradient id="a" x1="0" x2=".94" y1="0" y2="1"><stop stop-color="#ede9ff"/><stop offset="1" stop-color="#977dff"/></linearGradient></defs><path fill="url(#a)" d="M1 31Q17 -6 27 5Q32 11 27 24L22 24Q26 6 20 11Q13 17 7 31Z"/><path d="M6 33Q8 21 37 12Q22 22 20 27L34 32Z" fill="#9c89ff"/><circle cx="30" cy="7" r="2.5" fill="#dbd4ff"/></svg>弧光<small>ARCLAB</small></div>
+
+<nav><button class="on" id="p0" data-icon="layout">工作台</button><button id="p1" data-icon="map">关系图谱<span class="chip">演示</span></button><button id="p2" data-icon="sun">灯光与后期<span class="chip">演示</span></button></nav>
+<div class="grow"></div><button id="settings" title="通知来源和数据目录"><span data-icon="sliders"></span><span id="source" class="cut" style="max-width:124px">通知设置</span></button><span class="vl"></span><button class="i" id="bell" title="待处理通知" data-icon="bell"></button><small class="row" id="local"><span class="dot"></span>本地工作台</small>
+</header>
+<div id="desk">
+<aside><div class="head"><h2>工作目录</h2><button class="i" data-icon="plus" title="添加本机目录" id="addRoot"></button></div>
+<div id="dirs"></div>
+<div class="sidebox"><div class="bt"><b class="row"><span data-icon="star" class="gold"></span>收藏</b><small id="pinNumber"></small></div><div id="pins"></div></div>
+<div class="sidebox"><div class="bt"><b class="row"><span data-icon="clock" class="dim"></span>最近打开</b></div><div id="lastOpen"></div></div>
+</aside>
+<main>
+<div class="row" id="history"><button class="i" id="back" data-icon="prev" title="返回"></button><button class="i" id="forward" data-icon="next" title="前进"></button><button class="i" id="up" data-icon="up" title="上一级"></button><span class="vl"></span><div class="grow" id="crumb"></div><button class="i" id="refresh" data-icon="reset" title="刷新 F5"></button></div>
+<div class="bt"><h2 id="recTitle">最近修改</h2><small id="latestInfo"></small></div><div id="recent"></div>
+<div class="bt"><div class="grow"><div class="row"><h1 id="folder" class="cut">工作文件</h1><button id="pinFolder" class="i" data-icon="fav" title="收藏当前文件夹"></button></div><div id="loc" class="mono cut"></div></div><div class="row" style="gap:6px"><button class="soft" id="explore" data-icon="folder">打开目录</button><button class="soft" id="mkdir" data-icon="newdir">新建</button><button class="primary" id="addFiles" data-icon="upload">添加文件</button></div></div>
+<div class="bar"><div id="kinds"></div><label class="find"><span data-icon="search"></span><input placeholder="搜索文件名…" id="q"></label><label id="deep" title="输入关键词后在子目录中搜索"><input type="checkbox" id="recursive">含子目录</label></div>
+<div id="filebox" tabindex="0"></div>
+<div class="bt" id="selection"></div>
+</main>
+<section>
+<div id="jobarea"><div class="bt"><h2 class="row"><span data-icon="check"></span>我的待办 <span class="chip" id="jobCount"></span></h2><div class="row"><select id="jobsView" title="筛选待办"><option>全部</option><option>未完成</option><option>今天与逾期</option><option>已完成</option></select><button class="i" id="jobNew" data-icon="plus" title="添加详细待办"></button></div></div>
+<div id="add"><input id="quick" maxlength="300" placeholder="记一条待办，回车添加"><button class="i" id="quickSave" data-icon="enter" title="添加"></button></div>
+<div id="joblist"></div></div>
+<div id="mailarea"><div class="bt"><h2 class="row"><span data-icon="bell"></span>协作通知</h2><div class="row"><span id="needs" class="chip"></span><button id="refreshMail" data-icon="reset" title="立即刷新本机 Orca" class="i"></button></div></div>
+<div id="notifytabs"></div>
+<div class="bt" id="mailTools"><select id="msgState" title="通知状态"><option>所有状态</option><option>未读</option><option>进行中</option><option>即将进行</option><option>等待中</option><option>新回复</option><option>已完成</option></select><span id="feedTotal" class="dim xs"></span></div>
+<div id="mail"></div><div id="syncstamp"></div></div>
+</section>
+</div>
+<iframe title="关系图谱演示" id="graphFrame" class="demo" sandbox="allow-scripts"></iframe><iframe title="灯光演示" id="lightFrame" class="demo" sandbox="allow-scripts"></iframe>
+<div class="status"><div class="row"><span class="dot"></span><span id="saveState">本地保存</span><span class="vl"></span><span id="activity">正在打开…</span></div><div class="row"><span>Ctrl F 搜索</span><span class="vl"></span><button id="help" data-icon="help">使用说明</button></div></div>
+<div class="menu" id="menu"></div><div id="pop"><div id="dialog" role="dialog" aria-modal="true"></div></div><div id="toast" role="status"></div>
+</div><script>
+
+const $=id=>document.getElementById(id),all=s=>Array.from(document.querySelectorAll(s)),paths={
+cube:'M12 2 21 7v10l-9 5-9-5V7z M3 7l9 5 9-5 M12 12v10 M7.5 4.5 16.5 9.5',
+grid:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',flow:'M3 3h6v6H3z M15 15h6v6h-6z M9 6h7q2 0 2 2v7 M11 12l-5 6 M6 12v6h6',layout:'M3 4h18v16H3z M3 10h18 M9 10v10',star:'M10 4q1 8 8 9-7 1-8 9-1-8-8-9 7-1 8-9z M18 2v6 M15 5h6',save:'M4 3h13l4 4v14H3V3z M7 3v6h9V3 M7 21v-8h10v8',heart:'M12 21S2 14.6 2 8.5C2 3 8 1 12 6c4-5 10-3 10 2.5C22 14.6 12 21 12 21Z',
+search:'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0 M15 15l6 6',plus:'M12 5v14 M5 12h14',minus:'M5 12h14',stack:'M3 7 12 3l9 4-9 4z M3 12l9 4 9-4 M3 17l9 4 9-4',folder:'M2 5h7l2 2h11v12H2z',next:'M9 6l6 6-6 6',down:'M6 9l6 6 6-6',
+fx:'M10 6Q8 13 2 14q6 1 8 8 1-7 7-8-6-1-7-8Z M18 2v8 M14 6h8 M4 3v4 M2 5h4',undo:'M9 5l-6 6 6 6 M4 11h11q7 0 5 9',redo:'M15 5l6 6-6 6 M20 11H9q-7 0-5 9',compare:'M10 4H3v16h7 M14 4h7v16h-7 M12 2v20',expand:'M3 9V3h6 M15 3h6v6 M21 15v6h-6 M9 21H3v-6',grid2:'M7 3 5 21 M18 3l-2 18 M3 8h18 M3 16h18',mouse:'M5 9a7 7 0 0 1 14 0v6a7 7 0 0 1-14 0z M12 6v4',loop:'M4 11V9a3 3 0 0 1 3-3h13l-3-3 M20 6l-3 3 M20 13v2a3 3 0 0 1-3 3H4l3-3 M4 18l3-3',
+back:'M5 5v14 M19 5 9 12l10 7z',forward:'M19 5v14 M5 5l10 7-10 7z',pause:'M6 5h4v14H6z M14 5h4v14h-4z',play:'M6 4l13 8-13 8z',start:'M5 5v14 M20 5 9 12l11 7z',tracks:'M3 5h18 M3 12h18 M3 19h18 M8 3v4 M16 10v4 M10 17v4',sliders:'M3 7h3 M10 7h11 M3 17h11 M18 17h3 M6 5h4v4H6z M14 15h4v4h-4z',reset:'M4 3v6h6 M4 9a9 9 0 1 1 0 7',
+eye:'M2 12Q12-3 22 12 12 27 2 12Z M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0',off:'M3 3l18 18 M3 12q2-4 5-5 M12 5q6 0 10 7l-3 4 M6 16q4 4 10 2',monitor:'M3 4h18v13H3z M12 17v3 M8 20h8',check:'M5 12l4 4L20 5 M20 13v7H4V4h10',ok:'M5 12l4 4L20 5',bell:'M4 17h16Q18 15 18 10a6 6 0 0 0-12 0q0 5-2 7 M10 20q2 3 4 0',copy:'M8 8h12v13H8z M15 5V3H3v13h2',close:'M6 6l12 12 M6 18 18 6'};
+function ic(i){return '<svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path d="'+paths[i]+'"/></svg>'}
+const {sin,cos,PI,pow,sqrt,abs,min,max,round,floor}=Math,TAU=2*PI,clamp=(n,a,b)=>min(b,max(a,n)),copy=x=>JSON.parse(JSON.stringify(x)),str=JSON.stringify;
+
+Object.assign(paths,{map:'M8 3h8v5H8z M3 16h6v5H3z M15 16h6v5h-6z M12 8v4 M6 16v-4h12v4',mountain:'M2 20 10 5l5 9 3-5 5 11Z M7 11l3 2 3-2 M19 4a1.6 1.6 0 1 1-3.2 0A1.6 1.6 0 1 1 19 4',bp:'M3 3h6v6H3z M15 15h6v6h-6z M16 3h5v5h-5z M9 6h7 M6 9v6q0 3 3 3h6',code:'M8 6l-6 6 6 6 M16 6l6 6-6 6 M14 3l-4 18',file:'M5 3h9l5 5v13H5z M14 3v6h5 M9 13h6 M9 17h5',sound:'M3 9h4l5-4v14l-5-4H3Z M16 8q4 4 0 8 M19 5q7 7 0 14',link:'M8 14l7-7 M8 10 6 12a4 4 0 0 0 6 6l3-3 M16 14l2-2a4 4 0 0 0-6-6L9 9',target:'M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0M12 2v4 M12 18v4 M2 12h4 M18 12h4 M12 11v2',sun:'M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0 M12 1v3 M12 20v3 M1 12h3 M20 12h3 M4 4l2 2 M18 18l2 2 M4 20l2-2 M18 6l2-2',cloud:'M6 18a4 4 0 0 1-1-8 7 7 0 0 1 13 0 4 4 0 1 1 0 8Z',tree:'M12 2 5 11h3l-5 7h18l-5-7h3z M12 18v4',video:'M3 5h13v14H3z M16 10l5-3v10l-5-3',image:'M3 4h18v16H3z M3 17l6-6 5 5 2-2 5 4 M16 8v1',upload:'M12 16V3 M6 9l6-6 6 6 M3 15v6h18v-6',inbox:'M3 12 6 4h12l3 8v8H3z M3 12h5l2 3h4l2-3h5',clock:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0 M12 6v6l4 3',go:'M5 12h14 M13 6l6 6-6 6',home:'M3 10l9-7 9 7v11h-6v-7H9v7H3z',pin:'M12 22s-7-9-7-13a7 7 0 1 1 14 0c0 4-7 13-7 13z M14 9a2 2 0 1 1-4 0 2 2 0 1 1 4 0',list:'M4 6h1 M9 6h12 M4 12h1 M9 12h12 M4 18h1 M9 18h12',drive:'M3 15l3-10h12l3 10v5H3z M3 15h18 M16 17.5h1',branch:'M6 3v12 M10 17c7-1 8-4 8-8 M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0 M21 6a3 3 0 1 1-6 0 3 3 0 0 1 6 0',filter:'M3 4h18l-7 9v6l-4 2v-8z'})
+const safe=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;'),html=(i,s)=>$(i).innerHTML=s,action=(i,fn)=>$(i).onclick=fn,btn=(id,x,tip,cls='i')=>'<button id="'+id+'" class="'+cls+'" title="'+tip+'">'+ic(x)+'</button>',badge=(x,c,lg=false)=>'<span class="badge '+(lg?'lg':'')+'" style="--c:'+c+'">'+(paths[x]?ic(x):x)+'</span>',tab=(names,at,g)=>'<div class="seg">'+names.map((x,i)=>'<button data-'+g+'="'+i+'" class="'+(at===i?'on':'')+'">'+x+'</button>').join('')+'</div>',wire=(k,f)=>all('[data-'+k+']').forEach(b=>b.onclick=e=>f(+b.dataset[k],b,e)),app=$('app');
+
+Object.assign(paths,{fav:'m12 2 3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z',more:'M4 12h1 M11 12h1 M18 12h1',prev:'M15 5l-7 7 7 7',up:'M5 12l7-7 7 7 M12 5v15',enter:'M20 5v11H4m6-6-6 6 6 5',newdir:'M2 5h7l2 2h11v13H2z M12 10v7 M8.5 13.5h7',pencil:'M3 21l4-1L21 6l-3-3L4 17Z M14 7l3 3',help:'M9 9c0-4 6-4 6 0 0 2-3 2-3 5 M12 17v.1 M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0',offpin:'M6 6 18 18 M18 6 6 18',sort:'M4 5h16 M4 12h11 M4 19h7'});
+all('[data-icon]').forEach(b=>b.insertAdjacentHTML('afterbegin',ic(b.dataset.icon)));
+
+/* APP_LOGIC */
+</script></body></html>

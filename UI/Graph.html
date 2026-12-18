@@ -1,0 +1,420 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>弧光 · 工程关系图谱</title><style>
+*{box-sizing:border-box}body{margin:0;background:var(--background,#0c1018);color:var(--foreground,#e9edf7);font:14px/1.5 var(--font-sans,"Segoe UI",sans-serif)}#app{color-scheme:dark;--bg:#10131c;--bar:#171a24;--deep:#0e111b;--line:#2b303f;--dim:#929db5;--p:#b6a5ff;--blue:#78b9ff;--aqua:#62d9c8;--orange:#f9b371;--left:clamp(223px,16.2%,285px);--right:clamp(273px,21%,356px);background:var(--bg);color:#edf0fc;position:relative;overflow:hidden;border-radius:var(--radius,12px);font:13px/1.5 "Segoe UI","Microsoft YaHei UI","Microsoft YaHei",sans-serif;user-select:none}
+#app *{scrollbar-width:thin;scrollbar-color:#3b4252 transparent}button,input{background:none;outline:0;font:inherit;color:inherit;border:0;min-width:0}button{padding:6px 10px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap;border-radius:7px;color:#c5cce0;transition:color .14s,background .14s}button:hover{background:#ffffff0d;color:white}button:disabled{opacity:.28;cursor:default;background:transparent}button:focus-visible{outline:2px solid var(--p)}svg{display:block;flex:none}.ico{width:17px;height:17px;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;fill:none;stroke-width:1.7}.i{width:28px;height:28px;color:#a0aac1;padding:0;flex:none}.i.on{background:#ae98ff1e;color:var(--p)}
+h1,h2,h3,p{margin:0}h1{font-size:17px;letter-spacing:.4px}h2{font-size:14px}h3{font-size:13px}h1,h2,h3,b,strong{font-weight:600}
+header,nav,.row,.bt,.box,.head,.tabs,.status,.tag,.mark,.tools,.nodeTop,.br,.foot,.treeItem,.rel,.strip,.seg,.badge{display:flex;align-items:center;gap:9px}.bt,.status,.head,.br,.foot{justify-content:space-between}.dim,small{color:var(--dim)}.p{color:var(--p)}.blue{color:var(--blue)}.aqua{color:var(--aqua)}.grow{flex:1;min-width:0}.cut{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.mono,kbd,code,pre{font:12px/1.55 "Cascadia Code",Consolas,monospace;font-variant-numeric:tabular-nums}small,.sm{font-size:12px}.xs{font-size:11px}.vl{width:1px;height:18px;background:#343949;flex:none}.dot{width:6px;height:6px;border-radius:50%;background:var(--aqua);display:inline-block}
+header{height:64px;background:#151823;border-bottom:1px solid var(--line);padding:0 18px;gap:14px}
+.mark{width:calc(var(--left) - 21px);gap:10px}.mark small{font-weight:650;font-size:10px;letter-spacing:2px;color:#8993af}
+nav{height:100%;gap:clamp(10px,1.56vw,32px)}nav button{height:100%;border-radius:0;gap:8px;position:relative;font-size:14px;color:#a9b1c8;padding:0 6px}
+nav button.on{color:#ccbdff;font-weight:600}nav button.on:after{content:'';height:3px;border-radius:4px;position:absolute;bottom:-1px;left:5px;right:5px;background:#b199ff}nav button:hover{background:none}
+#find{background:#0e111c;border:1px solid #2b3040;width:clamp(215px,20%,360px);justify-content:flex-start;color:#8a95ae;gap:8px;font-size:12px;padding:8px 10px;text-align:left}#find:hover{border-color:#8c7bdd}kbd{background:#272b3a;border:1px solid #363b4b;border-radius:4px;padding:0 5px;font-size:10px;color:#abb5cc}
+#sample{font-size:12px;color:#aeb9cf;padding:6px 4px}
+#layout{display:grid;height:clamp(724px,53.5vw,956px);grid-template-columns:var(--left) minmax(0,1fr) var(--right)}
+aside,main,section{display:flex;flex-direction:column;min-height:0;min-width:0;position:relative;overflow:hidden}aside,section{background:var(--bar)}aside{border-right:1px solid var(--line)}section{border-left:1px solid var(--line)}
+.head{height:51px;padding:0 15px;flex:none;border-bottom:1px solid var(--line);gap:6px}
+#tree,#info{flex:1;overflow:auto;min-height:0}#tree{padding:3px 9px 12px}
+.project{border:1px solid #303646;background:#1c202e;border-radius:9px;padding:10px;gap:9px;width:100%;text-align:left}.project .ico{height:15px}
+.tabs{padding:0 16px;margin:3px 0;gap:19px}.tabs button{color:#929db3;position:relative;padding:8px 0 9px;font-size:12px}.tabs button.active{color:#e0dfef;font-weight:600}.tabs button.active:after{content:'';position:absolute;left:0;right:0;bottom:2px;height:2px;background:var(--p)}
+.treeItem{width:100%;height:33px;justify-content:flex-start;text-align:left;color:#b6bfd4;font-size:12.5px;gap:7px;border-radius:6px;padding-right:5px}
+.treeItem>.ico{width:15px;height:15px}.treeItem.on{background:#293551;color:#c7deff}.treeItem.on:before{content:'';position:absolute;left:0;width:3px;border-radius:2px;height:18px;background:#77b9ff}
+.treeItem.folder{font-weight:550;color:#d7dcec;gap:6px}.folder .ico:first-child{width:13px;height:13px;color:#8f97ab}.treeItem .branch{width:12px;flex:none;height:34px;border-left:1px solid #30374b}
+.badge{width:23px;height:23px;border-radius:6px;background:color-mix(in srgb,var(--c) 12%,transparent);color:var(--c);justify-content:center;font:650 10px "Segoe UI",sans-serif;flex:none}.badge .ico{height:15px;width:15px}.badge.lg{width:38px;height:38px;border-radius:10px;font-size:13px}.badge.lg .ico{width:22px;height:22px}
+#leftFoot{padding:13px 15px;border-top:1px solid var(--line);flex:none}.box{padding:12px;border-radius:8px;border:1px solid #313849;background:#111521}
+main .head{background:#161925;padding:0 12px}.tools{gap:3px}.tools .i{width:28px}.br{gap:7px;color:#919bb3;font-size:12px}.br .ico{width:14px;height:14px}.br b{color:#e4e9f6;font-size:13px}.soft{background:#222735;border:1px solid #353a4b;padding:6px 10px;color:#dce1ef;font-size:12px}.soft:hover{background:#30374b}.primary{background:#b5a1ff;color:#201937;padding:8px 13px;font-weight:600;font-size:13px}.primary:hover{color:#150f2c;background:#d1c3ff}.soft .ico,.primary .ico{width:16px;height:16px}
+#surface{position:relative;background:radial-gradient(ellipse 56% 67% at 50% 45%,#24233e70,transparent),radial-gradient(#32384a .95px,transparent 1.02px) 0 0/19px 19px,#0d111b;flex:1;min-height:0;overflow:hidden}
+#stage{position:absolute;inset:0;overflow:hidden;cursor:grab;touch-action:none}#stage:active{cursor:grabbing}#world{position:absolute;transform-origin:0 0}
+#edges{position:absolute;inset:0;overflow:visible;pointer-events:none}
+.node{display:block;padding:0;position:absolute;background:linear-gradient(125deg,color-mix(in srgb,var(--c) 5%,#1b202d),#1b202d);border:1.3px solid color-mix(in srgb,var(--c) 33%,#292d3a);box-shadow:0 5px 13px #03071454;border-radius:12px;white-space:normal;text-align:left;color:#edf1ff;overflow:visible;transition:border-color .13s,box-shadow .13s,opacity .12s}
+.node:hover{background:#262c40;border-color:var(--c);color:white}.node.sel{border-color:var(--c);box-shadow:0 0 0 1.5px var(--c),0 0 0 7px color-mix(in srgb,var(--c) 12%,transparent),0 0 36px color-mix(in srgb,var(--c) 22%,transparent);background:linear-gradient(125deg,color-mix(in srgb,var(--c) 19%,#171f2f),#1b2439)}
+.node .nodeTop{padding:0 15px;gap:10px;font-size:16px;letter-spacing:.02px;font-weight:600;white-space:nowrap}.nodeTop .badge{width:30px;height:30px;border-radius:8px;font-size:12px}.nodeTop .badge .ico{width:18px;height:18px}
+.node .nodeDesc{padding:8px 14px 0 16px;display:flex;align-items:center;gap:9px;font-size:13px;color:#a8b3c9}.nodeDesc em{font-size:12px;color:var(--c);font-style:normal}.nodeDesc span{width:1px;height:11px;background:#414657}
+.node.root .nodeTop{font-size:18px;gap:9px}.node.root .nodeTop .badge{width:34px;height:34px}.node .port{position:absolute;transform:translate(-50%,-50%);width:10px;height:10px;border-radius:50%;background:#101623;border:2px solid currentColor;z-index:2}
+.rootMeta{display:flex;align-items:center;gap:8px;margin:12px 14px 0;padding-top:10px;border-top:1px solid #ffffff1c;color:#c4d6f4;font-size:12.5px}.rootMeta .ico{width:14px;height:14px}
+.label{position:absolute;transform:translate(-50%,-50%);padding:3px 8px;background:#141925;border:1px solid color-mix(in srgb,var(--c) 35%,#202535);border-radius:6px;white-space:nowrap;color:var(--c);font-size:12.5px;font-weight:550;line-height:1.3;z-index:2}.label:hover,.label.high{color:#fafafa;border-color:var(--c);background:#252c3f}
+#hud{position:absolute;left:16px;top:14px;display:flex;gap:9px;align-items:center;font-size:12px;color:#a8b1c5;pointer-events:none}#hud .ico{height:15px;width:15px}
+#mag{position:absolute;left:16px;bottom:15px;padding:4px;border-radius:8px;box-shadow:0 4px 14px #0002;background:#1b202efa;border:1px solid #34394a;display:flex;align-items:center;gap:2px}
+#mag button{font-size:12px;color:#c6cee4}#mag .ico{width:15px;height:15px}#map{position:absolute;bottom:14px;right:17px;background:#131723e8;border:1px solid #353b4b;border-radius:8px;overflow:hidden;cursor:crosshair}
+#legend{height:42px;flex:none;background:#161a24;border-top:1px solid var(--line);padding:0 15px;display:flex;align-items:center;gap:14px}#legend button{gap:6px;color:#aeb7cb;font-size:12px;padding:3px 0}#legend .off{opacity:.32}.dash{display:inline-block;width:18px;height:1px;border-top:2px solid var(--c);position:relative}.dash:after{content:'';position:absolute;top:-4px;right:0;width:5px;height:5px;border:solid var(--c);border-width:1.5px 1.5px 0 0;transform:rotate(45deg)}
+#legend small{font-size:11px}.status{padding:0 17px;border-top:1px solid var(--line);background:#141720;color:#949eb6;font-size:11px;height:32px}.status .ico{width:14px;height:14px}.status .vl{height:13px}
+.unit{border-bottom:1px solid #2c3141;padding:15px 16px}.unit h3{font-size:13px}.unit p{line-height:1.75}.unit .rel{justify-content:flex-start;width:100%;padding:6px 0;text-align:left;gap:7px;font-size:12px}.rel small{font-size:11px}.rel:hover{color:white;background:#ffffff08}
+.unit .mini{font:11px/1.6 Consolas,monospace;color:#9faac3;overflow-wrap:anywhere;user-select:text;margin-top:10px}.unit .bt{margin-bottom:7px}.unit .bt .ico{width:14px;height:14px}
+.titleName{font-size:15px;font-weight:600}.cnt{font:12px Consolas,monospace;background:#272e3e;padding:2px 7px;border-radius:5px;color:#adb9ce}.unit .row .primary{flex:1}
+#pop{display:none;align-items:center;justify-content:center;position:absolute;inset:0;z-index:40;background:#030710b8}
+#dialog{background:#191e2b;border:1px solid #3c4155;width:585px;max-height:86%;overflow:auto;border-radius:15px;box-shadow:0 14px 46px #0006;padding:21px 23px}#dialog h2{font-size:16px}#dialog .bt{margin-bottom:14px}#dialog p{color:#b9c4d9;line-height:1.75;margin:12px 0}#dialog .rel{width:100%;justify-content:flex-start;text-align:left;padding:9px}
+#dialog .box{margin:11px 0}#dialog .box:focus-within{border-color:var(--p)}#dialog input{width:100%;outline:none}#dialog pre{padding:14px 12px;background:#0f131f;border:1px solid var(--line);border-radius:9px;white-space:pre-wrap;user-select:text;color:#b2d7ff;font-size:13px;line-height:1.9}
+#toast{position:absolute;padding:10px 17px;border-radius:9px;color:#ddd8f6;border:1px solid #4a4969;background:#27283c;opacity:0;bottom:55px;left:50%;transform:translateX(-50%);pointer-events:none;z-index:50;box-shadow:0 3px 22px #0003}
+#app.leftOff #layout{grid-template-columns:0 minmax(0,1fr) var(--right)}#app.rightOff #layout{grid-template-columns:var(--left) minmax(0,1fr) 0}#app.rightOff.leftOff #layout{grid-template-columns:0 minmax(0,1fr) 0}#app.leftOff aside,#app.rightOff section{display:none}main{grid-column:2}section{grid-column:3}#showLeft,#showRight{display:none}#app.leftOff #showLeft,#app.rightOff #showRight{display:inline-flex}
+#app.narrow .mark{width:auto}#app.narrow .mark small,#app.narrow #sample .hint{display:none}#app.narrow nav{gap:10px}#app.narrow #info .unit{padding:13px}#app.narrow #legend{gap:12px}#app.narrow #legend small{display:none}
+.filled .ico{fill:#ffc16e;stroke:#ffc16e}.rel.glint{background:#9f85ff17}.logobox{width:33px;height:33px}
+header{height:51px}.mark{display:none}#app{border-radius:0}#app .status{height:28px}html,body{overflow:hidden}#app .head{height:47px}#app.narrow .node .nodeTop{padding:0 10px}</style></head><body><div id="app">
+<header><div class="mark"><svg class="logobox" viewBox="0 0 40 40"><defs><linearGradient id="lg" x1="0" y1="0" x2=".8" y2="1"><stop stop-color="#e1d8ff"/><stop offset="1" stop-color="#8871fe"/></linearGradient></defs><path d="M6 30 19 6 34 29 6 30Z" fill="none" stroke="url(#lg)" stroke-width="3.5" stroke-linejoin="round"/><path d="m6 30 14-9 14 8M20 21 19 6" stroke="#9f95ff" fill="none" stroke-width="2"/><g fill="#c8b9ff" stroke="#171b27" stroke-width="2"><circle cx="19" cy="6" r="6"/><circle cx="6" cy="30" r="6"/><circle cx="34" cy="29" r="6"/><circle cx="20" cy="21" r="4"/></g></svg><h1>关系图谱</h1><small>ARC</small></div>
+<nav><button id="mode0" data-icon="ref">引用网络</button><button id="mode1" data-icon="code">C++ 结构</button><button id="mode2" data-icon="bp">蓝图逻辑</button><button id="mode3" data-icon="impact">影响分析</button></nav>
+<div class="grow"></div><button id="find" data-icon="search"><span class="grow cut">搜索类、函数、蓝图…</span><kbd>Ctrl K</kbd></button><span class="vl"></span><button id="sample"><i class="dot"></i><span class="hint">示例索引</span></button><button id="help" class="i" title="操作说明" data-icon="tip"></button></header>
+<div id="layout">
+<aside><div class="head"><h2>项目浏览</h2><button class="i" id="hideLeft" title="收起项目导航" data-icon="side"></button></div>
+<div style="padding:14px 12px 4px"><button class="project" id="project"><span class="p" data-icon="cube"></span><span class="grow cut"><b>湖畔美术馆</b><br><small class="mono">LakesideGallery</small></span><span data-icon="down"></span></button></div>
+<div class="tabs"><button id="treeTab">文件目录</button><button id="favTab">收藏</button></div><div id="tree"></div><div id="leftFoot"></div></aside>
+<main><div class="head"><div class="tools"><button id="showLeft" class="i" title="显示目录" data-icon="side"></button><button class="i" id="back" title="返回" data-icon="prev"></button><button id="next" class="i" title="前进" data-icon="next"></button></div><span class="vl"></span><div class="br grow" style="justify-content:flex-start;margin-left:5px" id="crumb"></div>
+<div class="tools"><button id="path" class="soft" data-icon="branch">查找路径</button><button id="filter" class="i" title="筛选关系" data-icon="filter"></button><button id="expand" class="i" title="专注画布 F" data-icon="expand"></button><button id="showRight" class="i" title="展开详情" data-icon="right"></button></div></div>
+<div id="surface"><div id="stage"><div id="world"></div></div><div id="hud"></div><div id="mag">
+<button class="i" id="minus" title="缩小" data-icon="minus"></button><button id="pct" title="重置缩放" class="mono">100%</button><button class="i" id="plus" title="放大" data-icon="plus"></button><span class="vl"></span><button class="i" id="fit" title="适应画布" data-icon="focus"></button></div><div id="map" title="点击小地图定位"></div></div><div id="legend"></div></main>
+<section><div class="head"><h2 id="ititle">节点详情</h2><div class="tools"><button id="fav" class="i" title="收藏节点" data-icon="fav"></button><button id="hideRight" class="i" title="收起详情" data-icon="right"></button></div></div><div id="info"></div></section></div>
+<div class="status"><div class="row"><span data-icon="monitor"></span>离线交互样稿<span class="vl"></span>未读取真实工程</div><div class="row" id="stats"></div><div class="row">单击查看详情<span class="vl"></span>双击聚焦<span class="vl"></span>滚轮缩放</div></div>
+<div id="pop"><div id="dialog" role="dialog" aria-modal="true"></div></div><div id="toast"></div></div><script>
+
+const $=id=>document.getElementById(id),all=s=>Array.from(document.querySelectorAll(s)),paths={
+cube:'M12 2 21 7v10l-9 5-9-5V7z M3 7l9 5 9-5 M12 12v10 M7.5 4.5 16.5 9.5',
+grid:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',flow:'M3 3h6v6H3z M15 15h6v6h-6z M9 6h7q2 0 2 2v7 M11 12l-5 6 M6 12v6h6',layout:'M3 4h18v16H3z M3 10h18 M9 10v10',star:'M10 4q1 8 8 9-7 1-8 9-1-8-8-9 7-1 8-9z M18 2v6 M15 5h6',save:'M4 3h13l4 4v14H3V3z M7 3v6h9V3 M7 21v-8h10v8',heart:'M12 21S2 14.6 2 8.5C2 3 8 1 12 6c4-5 10-3 10 2.5C22 14.6 12 21 12 21Z',
+search:'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0 M15 15l6 6',plus:'M12 5v14 M5 12h14',minus:'M5 12h14',stack:'M3 7 12 3l9 4-9 4z M3 12l9 4 9-4 M3 17l9 4 9-4',folder:'M2 5h7l2 2h11v12H2z',next:'M9 6l6 6-6 6',down:'M6 9l6 6 6-6',
+fx:'M10 6Q8 13 2 14q6 1 8 8 1-7 7-8-6-1-7-8Z M18 2v8 M14 6h8 M4 3v4 M2 5h4',undo:'M9 5l-6 6 6 6 M4 11h11q7 0 5 9',redo:'M15 5l6 6-6 6 M20 11H9q-7 0-5 9',compare:'M10 4H3v16h7 M14 4h7v16h-7 M12 2v20',expand:'M3 9V3h6 M15 3h6v6 M21 15v6h-6 M9 21H3v-6',grid2:'M7 3 5 21 M18 3l-2 18 M3 8h18 M3 16h18',mouse:'M5 9a7 7 0 0 1 14 0v6a7 7 0 0 1-14 0z M12 6v4',loop:'M4 11V9a3 3 0 0 1 3-3h13l-3-3 M20 6l-3 3 M20 13v2a3 3 0 0 1-3 3H4l3-3 M4 18l3-3',
+back:'M5 5v14 M19 5 9 12l10 7z',forward:'M19 5v14 M5 5l10 7-10 7z',pause:'M6 5h4v14H6z M14 5h4v14h-4z',play:'M6 4l13 8-13 8z',start:'M5 5v14 M20 5 9 12l11 7z',tracks:'M3 5h18 M3 12h18 M3 19h18 M8 3v4 M16 10v4 M10 17v4',sliders:'M3 7h3 M10 7h11 M3 17h11 M18 17h3 M6 5h4v4H6z M14 15h4v4h-4z',reset:'M4 3v6h6 M4 9a9 9 0 1 1 0 7',
+eye:'M2 12Q12-3 22 12 12 27 2 12Z M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0',off:'M3 3l18 18 M3 12q2-4 5-5 M12 5q6 0 10 7l-3 4 M6 16q4 4 10 2',monitor:'M3 4h18v13H3z M12 17v3 M8 20h8',check:'M5 12l4 4L20 5 M20 13v7H4V4h10',ok:'M5 12l4 4L20 5',bell:'M4 17h16Q18 15 18 10a6 6 0 0 0-12 0q0 5-2 7 M10 20q2 3 4 0',copy:'M8 8h12v13H8z M15 5V3H3v13h2',close:'M6 6l12 12 M6 18 18 6'};
+function ic(i){return '<svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path d="'+paths[i]+'"/></svg>'}
+const {sin,cos,PI,pow,sqrt,abs,min,max,round,floor}=Math,TAU=2*PI,clamp=(n,a,b)=>min(b,max(a,n)),copy=x=>JSON.parse(JSON.stringify(x)),str=JSON.stringify;
+
+Object.assign(paths,{map:'M8 3h8v5H8z M3 16h6v5H3z M15 16h6v5h-6z M12 8v4 M6 16v-4h12v4',mountain:'M2 20 10 5l5 9 3-5 5 11Z M7 11l3 2 3-2 M19 4a1.6 1.6 0 1 1-3.2 0A1.6 1.6 0 1 1 19 4',bp:'M3 3h6v6H3z M15 15h6v6h-6z M16 3h5v5h-5z M9 6h7 M6 9v6q0 3 3 3h6',code:'M8 6l-6 6 6 6 M16 6l6 6-6 6 M14 3l-4 18',file:'M5 3h9l5 5v13H5z M14 3v6h5 M9 13h6 M9 17h5',sound:'M3 9h4l5-4v14l-5-4H3Z M16 8q4 4 0 8 M19 5q7 7 0 14',link:'M8 14l7-7 M8 10 6 12a4 4 0 0 0 6 6l3-3 M16 14l2-2a4 4 0 0 0-6-6L9 9',target:'M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0M12 2v4 M12 18v4 M2 12h4 M18 12h4 M12 11v2',sun:'M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0 M12 1v3 M12 20v3 M1 12h3 M20 12h3 M4 4l2 2 M18 18l2 2 M4 20l2-2 M18 6l2-2',cloud:'M6 18a4 4 0 0 1-1-8 7 7 0 0 1 13 0 4 4 0 1 1 0 8Z',tree:'M12 2 5 11h3l-5 7h18l-5-7h3z M12 18v4',video:'M3 5h13v14H3z M16 10l5-3v10l-5-3',image:'M3 4h18v16H3z M3 17l6-6 5 5 2-2 5 4 M16 8v1',upload:'M12 16V3 M6 9l6-6 6 6 M3 15v6h18v-6',inbox:'M3 12 6 4h12l3 8v8H3z M3 12h5l2 3h4l2-3h5',clock:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0 M12 6v6l4 3',go:'M5 12h14 M13 6l6 6-6 6',home:'M3 10l9-7 9 7v11h-6v-7H9v7H3z',pin:'M12 22s-7-9-7-13a7 7 0 1 1 14 0c0 4-7 13-7 13z M14 9a2 2 0 1 1-4 0 2 2 0 1 1 4 0',list:'M4 6h1 M9 6h12 M4 12h1 M9 12h12 M4 18h1 M9 18h12',drive:'M3 15l3-10h12l3 10v5H3z M3 15h18 M16 17.5h1',branch:'M6 3v12 M10 17c7-1 8-4 8-8 M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0 M21 6a3 3 0 1 1-6 0 3 3 0 0 1 6 0',filter:'M3 4h18l-7 9v6l-4 2v-8z'})
+const safe=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;'),html=(i,s)=>$(i).innerHTML=s,action=(i,fn)=>$(i).onclick=fn,btn=(id,x,tip,cls='i')=>'<button id="'+id+'" class="'+cls+'" title="'+tip+'">'+ic(x)+'</button>',badge=(x,c,lg=false)=>'<span class="badge '+(lg?'lg':'')+'" style="--c:'+c+'">'+(paths[x]?ic(x):x)+'</span>',tab=(names,at,g)=>'<div class="seg">'+names.map((x,i)=>'<button data-'+g+'="'+i+'" class="'+(at===i?'on':'')+'">'+x+'</button>').join('')+'</div>',wire=(k,f)=>all('[data-'+k+']').forEach(b=>b.onclick=e=>f(+b.dataset[k],b,e)),app=$('app');
+Object.assign(paths,{prev:'M15 5l-7 7 7 7',side:'M3 4h18v16H3z M9 4v16',right:'M3 4h18v16H3z M15 4v16',fav:'m12 2 3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z',focus:'M8 3H3v5 M16 3h5v5 M3 16v5h5 M21 16v5h-5 M8 8h8v8H8z',impact:'M7 12h10 M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10 M4 5a11 11 0 0 0 0 14 M20 5a11 11 0 0 1 0 14',ref:'M9 6h7 M8 8l3 8 M17 9l-4 7 M9 6a3 3 0 1 1-6 0 3 3 0 1 1 6 0 M21 6a3 3 0 1 1-6 0 3 3 0 1 1 6 0 M15 18a3 3 0 1 1-6 0 3 3 0 1 1 6 0',tip:'M9 9q0-3 3-3t3 3q0 2-3 3v1 M12 17v.1 M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0',arrin:'M3 12h12 M10 7l5 5-5 5 M20 4v16',arrout:'M9 12h12 M16 7l5 5-5 5 M4 4v16',zoom:'M10 7v6 M7 10h6 M17 10A7 7 0 1 1 3 10a7 7 0 1 1 14 0 M15 15l6 6',fn:'M6 8h9 M5 20q4 0 5-5l2-8q1-5 6-4 M15 14l6 6 M15 20l6-6',dir:'M3 5h7l2 2h9v12H3Z M3 10h18',flag:'M5 21V4q3-3 7-1t7 0v11q-3 2-7 0t-7 1',diag:'M5 19 19 5 M6 5h13v13',run:'M4 4h8l8 8-8 8H4Z',infty:'M12 12C8 4 2 5 2 12s6 8 10 0 10-7 10 0-6 8-10 0',log:'M4 11a8 8 0 1 1 1 5 M3 5v6h6 M12 7v5l4 2',split:'M3 12h7q4 0 4-4t4-4h3 M10 12q4 0 4 4t4 4h3 M18 1l3 3-3 3 M18 17l3 3-3 3',expand2:'M4 3v6h6 M21 3v6h-6 M4 21v-6h6 M21 21v-6h-6'});all('[data-icon]').forEach(b=>b.insertAdjacentHTML('afterbegin',ic(b.dataset.icon)));
+let timer,page=-1;function note(s){$('toast').textContent=s;$('toast').style.opacity=1;clearTimeout(timer);timer=setTimeout(()=>$('toast').style.opacity=0,2050)}
+function modal(title,body){html('dialog','<div class="between"><h2>'+title+'</h2>'+btn('exit','close','关闭')+'</div>'+body);$('pop').style.display='flex';action('exit',closePop)}
+function closePop(){$('pop').style.display='none';html('dialog','')}
+action('pop',e=>{if(e.target===$('pop'))closePop()})
+function addCss(s){let el=document.createElement('style');el.textContent=s;document.head.append(el)}
+const T={bp:['bp','#79baff','蓝图类'],cc:['C++','#be9bff','C++ 类'],fn:['fn','#c5a5ff','函数'],ui:['layout','#f197cf','控件蓝图'],int:['flow','#55d5c4','接口'],map:['mountain','#68d9be','关卡'],seq:['video','#ffb978','序列'],aud:['sound','#ffb978','音频'],evt:['run','#ff878f','事件'],if:['split','#70c9f4','流程控制'],mod:['cube','#969fff','模块'],mesh:['cube','#e4b47d','网格体'],mat:['grid','#db96f6','材质']};
+const K=[
+['继承','#ba9aff'],['调用','#68b8ff'],['引用','#ffb370'],['接口','#5fd9c9'],['声明','#9eafff'],['执行','#8fcaff'],['数据','#62d8c2'],['回调','#c1a1ff'],['直接依赖','#faac67'],['间接依赖','#b799ff'],['可能关联','#9fabcb'],['分支','#ffb271']];
+const raw={
+door:['BP_GalleryDoor','bp','展厅自动门','/Game/Blueprints/Doors/BP_GalleryDoor','接收交互请求，检查门锁状态，再触发开门动画和音效。'],
+base:['AInteractiveDoor','cc','交互门基类','Source/Gallery/InteractiveDoor.h:14','处理开关状态和门的事件通知。'],
+actor:['AActor','cc','引擎基类','Engine/Source/Runtime/Engine/Actor.h','示例只收录项目用到的引擎类型。'],
+open:['OpenDoor()','fn','打开门','Source/Gallery/InteractiveDoor.cpp:38','设置开门状态，并广播 OnDoorOpened。'],
+can:['CanOpen()','fn','检查门锁','Source/Gallery/InteractiveDoor.cpp:27','读取当前锁定状态和开关状态。'],
+close:['CloseDoor()','fn','关闭门','Source/Gallery/InteractiveDoor.cpp:52','将门恢复到关闭状态。'],
+event:['OnDoorOpened','evt','开门广播','Source/Gallery/InteractiveDoor.h:24','开门成功后广播，蓝图可以绑定此事件。'],
+player:['BP_Visitor','bp','漫游角色','/Game/Blueprints/Player/BP_Visitor','处理漫游输入，向交互目标发起请求。'],
+trigger:['BP_EntryTrigger','bp','入口感应区','/Game/Blueprints/Doors/BP_EntryTrigger','角色进入感应区后向绑定的门发起交互。'],
+level:['L_Lakeside','map','湖畔展馆','/Game/Maps/L_Lakeside','放置展厅自动门和入口感应区。'],
+world:['L_Lobby','map','入口门厅','/Game/Maps/L_Lobby','通过入口感应区联动门。'],
+inter:['BPI_Interact','int','交互接口','/Game/Blueprints/Interfaces/BPI_Interact','定义 Interact 事件。'],
+widget:['WBP_DoorHint','ui','交互提示','/Game/UI/WBP_DoorHint','不能开门时显示锁定提示。'],
+seq:['LS_DoorOpen','seq','开门动画','/Game/Sequences/LS_DoorOpen','控制两扇玻璃门的运动。'],
+sfx:['SFX_DoorSlide','aud','滑轨音效','/Game/Audio/SFX_DoorSlide','门滑动时的音效。'],
+mode:['BP_GalleryMode','bp','漫游模式','/Game/Blueprints/BP_GalleryMode','使用 BP_Visitor 作为默认角色。'],
+ctrl:['ATourController','cc','导览控制器','Source/Gallery/TourController.cpp:81','导览路径到达入口时主动开门。'],
+gallery:['GalleryRuntime','mod','项目模块','Source/Gallery/Gallery.Build.cs','包含展馆运行时逻辑。'],
+e0:['Event Interact','evt','收到交互请求','BP_GalleryDoor  /  EventGraph  /  N01','入口事件，沿执行线进入分支。'],
+e1:['Branch','if','允许开门？','BP_GalleryDoor  /  EventGraph  /  N02','检查 CanOpen 的布尔返回值。'],
+e2:['Show Door Hint','ui','显示锁定提示','BP_GalleryDoor  /  EventGraph  /  N03','创建并显示交互提示。'],
+e3:['Play Sequence','seq','播放开门动画','BP_GalleryDoor  /  EventGraph  /  N04','播放 LS_DoorOpen。'],
+e4:['Play Sound 2D','aud','播放滑轨音效','BP_GalleryDoor  /  EventGraph  /  N05','播放 SFX_DoorSlide。']
+};
+const allIds=Object.keys(raw),ids=allIds.filter(x=>!/^e\d/.test(x));
+function item(id){let [name,type,desc,path,text]=raw[id],[icon,c,kind]=T[type];return {name,type,desc,path,text,icon,c,kind}}
+const ico=(id,lg=false)=>badge(item(id).icon,item(id).c,lg);
+const links=[
+['level','door',2,'放置','L_Lakeside · PersistentLevel','BP_GalleryDoor_01 的实例类型为 BP_GalleryDoor。'],
+['trigger','door',1,'触发','BP_EntryTrigger · OnBeginOverlap','TargetDoor 为 BP_GalleryDoor 类型，向其发出 Interact 请求。'],
+['player','door',10,'可能调用','BP_Visitor · IA_Interact','漫游角色通过 BPI_Interact 发送消息。实际接收对象由检测结果决定，仍需运行时确认。'],
+['door','base',0,'继承','BP_GalleryDoor · Parent Class','蓝图父类声明指向 AInteractiveDoor。'],
+['door','open',1,'调用','EventGraph · Branch → True','条件为真时调用 AInteractiveDoor::OpenDoor()。'],
+['door','widget',2,'创建','EventGraph · Show Door Hint','Create Widget 的 Class 输入为 WBP_DoorHint。'],
+['door','seq',2,'播放','EventGraph · Play Sequence','Sequence 引脚关联 LS_DoorOpen。'],
+['door','sfx',2,'播放','EventGraph · Play Sound 2D','Sound 引脚关联 SFX_DoorSlide。'],
+['door','inter',3,'实现','BP_GalleryDoor · Interfaces','已实现 BPI_Interact 中的 Interact。'],
+['base','actor',0,'继承','InteractiveDoor.h · 14','class AInteractiveDoor : public AActor'],
+['base','can',4,'声明','InteractiveDoor.h · 17','bool CanOpen() const;'],
+['base','open',4,'声明','InteractiveDoor.h · 19','void OpenDoor();'],
+['base','close',4,'声明','InteractiveDoor.h · 21','void CloseDoor();'],
+['open','event',7,'广播','InteractiveDoor.cpp · 43','OnDoorOpened.Broadcast();'],
+['ctrl','open',1,'调用','TourController.cpp · 81','ActiveDoor->OpenDoor();'],
+['gallery','base',4,'包含','Source/Gallery/','源文件位于 Gallery 模块目录中。'],
+['world','trigger',2,'放置','L_Lobby · PersistentLevel','门厅关卡放置了入口感应区。'],
+['mode','player',2,'默认角色','BP_GalleryMode · Defaults','DefaultPawnClass 设置为 BP_Visitor。'],
+['player','inter',3,'接口消息','BP_Visitor · IA_Interact','通过交互接口向检测对象发出消息。'],
+['level','trigger',2,'放置','L_Lakeside · PersistentLevel','主关卡中存在入口感应区实例。'],
+['level','mode',2,'指定','World Settings · GameMode','关卡指定了 BP_GalleryMode。'],
+['door','can',1,'条件','EventGraph · Branch → Condition','CanOpen() 的输出为分支条件。'],
+['door','event',7,'监听','EventGraph · Bind Event','绑定 OnDoorOpened，收到回调后播放动画与声音。']
+];
+const bpLinks=[['e0','e1',5,'执行'],['can','e1',6,'条件'],['e1','open',5,'True'],['e1','e2',11,'False'],['open','event',7,'广播'],['event','e3',5,'执行'],['e3','e4',5,'执行']];
+const dataCpp={base:[14,'class AInteractiveDoor : public AActor\n{\npublic:\n    bool CanOpen() const;\n\n    void OpenDoor();\n\n    void CloseDoor();\n\n    // 打开后通知已绑定的蓝图\n    FDoorOpened OnDoorOpened;\n};'],open:[38,'void AInteractiveDoor::OpenDoor()\n{\n    if (!bIsOpen)\n    {\n        bIsOpen = true;\n        OnDoorOpened.Broadcast();\n    }\n}'],can:[27,'bool AInteractiveDoor::CanOpen() const\n{\n    return !bLocked && !bIsOpen;\n}'],close:[52,'void AInteractiveDoor::CloseDoor()\n{\n    bIsOpen = false;\n}'],ctrl:[79,'if (ActiveDoor && bAtEntrance)\n{\n    ActiveDoor->OpenDoor();\n}'],event:[24,'FDoorOpened OnDoorOpened;']};
+const inL=id=>links.filter(e=>e[1]===id),outL=id=>links.filter(e=>e[0]===id),related=id=>[...inL(id),...outL(id)];
+const dirs=[['Source','code',['base','ctrl'],[['成员函数与事件','code',['can','open','close','event']]]],['Blueprints','bp',['door','player','trigger','mode','inter']],['Maps','mountain',['level','world']],['UI · 序列 · 音频','stack',['widget','seq','sfx']]];
+let expanded=false;let mode=0,root='door',sel='door',activeEdge=null,trail=[],future=[],folded=new Set(['成员函数与事件','UI · 序列 · 音频']),stars=new Set(['door','open']),favorites=false,hidden=new Set(),positions={},edges=[],colors=[],W=990,H=660,z=1,px=0,py=0,route=null,depth=2,focusState=null;
+const names=['引用网络','C++ 结构','蓝图逻辑','影响分析'],cppIds=['base','open','can','close','actor','gallery','event','door'],bpIds=['e0','e1','can','open','event','e2','e3','e4'];
+const state=()=>({mode,root,sel,route:copy(route),depth,expanded,hide:[...hidden],z,px,py});
+function remember(){trail.push(state());if(trail.length>50)trail.shift();future=[]}
+function restore(from,to){if(!from.length)return;to.push(state());let s=from.pop();mode=s.mode;root=s.root;sel=s.sel;expanded=s.expanded;depth=s.depth;route=s.route;hidden=new Set(s.hide);z=s.z;px=s.px;py=s.py;activeEdge=null;render()}
+function go(m,id,track=true){if(track)remember();mode=m;activeEdge=null;route=null;hidden.clear();if(m===0||m===3){root=ids.includes(id)?id:'door';sel=root}else{root=m===1?'base':'e1';sel=(m===1?cppIds:bpIds).includes(id)?id:root}z=1;px=py=0;render()}
+function choose(id,center=false){hover(null);
+ if(center||!positions[id]){if(/^e\d/.test(id))go(2,id);else go(0,id);return}
+ sel=id;activeEdge=null;highlight();tree();inspector()
+}
+function treeRow(id,level=0){
+ let d=item(id);return '<button data-id="'+id+'" class="treeItem '+(id===sel?'on':'')+'" title="'+d.name+'" style="padding-left:'+(14+level*13)+'px">'+(level?'<i class="branch"></i>':'')+ico(id)+'<span class="cut grow">'+d.name+'</span></button>'
+}
+function folder([n,icon,list,sub],idx,level=0){
+ let opened=!folded.has(n);return '<button class="treeItem folder" data-folder="'+n+'" style="padding-left:'+(5+level*14)+'px">'+ic(opened?'down':'next')+'<span class="dim">'+ic(icon)+'</span><span class="grow cut">'+n+'</span><span class="xs dim">'+list.length+'</span></button>'+(opened?list.map(x=>treeRow(x,level+1)+(x==='base'?folder(sub[0],0,1):'')).join(''):'')
+}
+function tree(){
+ let scroll=$('tree').scrollTop;
+ html('tree',favorites?([...stars].map(x=>treeRow(x)).join('')||'<p class="unit dim">点击详情区的星标收藏节点。</p>'):dirs.map(d=>folder(d)).join(''));
+ $('tree').scrollTop=scroll;$('treeTab').classList.toggle('active',!favorites);$('favTab').classList.toggle('active',favorites);
+ all('#tree [data-folder]').forEach(b=>b.onclick=()=>{let n=b.dataset.folder;folded.has(n)?folded.delete(n):folded.add(n);tree()});
+ all('#tree [data-id]').forEach(b=>b.onclick=()=>{if(compact){side('left',true);side('right',false)}choose(b.dataset.id,true)});
+ html('leftFoot','<div class="bt"><span class="dim sm">快捷定位</span><kbd>/</kbd></div><button id="default" style="margin-top:7px;padding-left:0;color:#c1b3ff" class="sm">'+ic('target')+'回到入口自动门</button>');
+ action('default',()=>go(0,'door'))
+}
+function xy(id,x,y,w=224,h=88,central=false){positions[id]={x,y,w,h,central}}
+function makeLayout(){
+ positions={};edges=[];W=990;H=660;let master=[];
+ if(route){let n=route.nodes.length;W=max(820,n*310-60);H=430;route.nodes.forEach((id,i)=>xy(id,W/2+(i-(n-1)/2)*310,215,220,94));master=route.edges}
+ else if(mode===0){
+ const incoming=inL(root),outgoing=outL(root),v=outgoing.filter(e=>e[2]===0||e[2]===3),top=v.find(e=>e[2]===0),bot=v.find(e=>e[2]===3);
+ let left=incoming.map(e=>e[0]),right=outgoing.filter(e=>e!==top&&e!==bot).map(e=>e[1]);
+ if(root==='door'&&!expanded){right=['open','widget','seq','sfx']}
+ 
+ let rows=max(left.length,right.length);
+ H=max(640,rows*138+66);xy(root,495,H/2,258,134,true);
+ function side(arr,x){let gap=min(184,(H-177)/max(1,arr.length-1));arr.forEach((id,i)=>xy(id,x,H/2+gap*(i-(arr.length-1)/2)))}
+ side(left,135);side(right,855);
+ if(top)xy(top[1],495,64,234,88);if(bot)xy(bot[1],495,H-64,234,88);
+ master=related(root).filter(e=>positions[e[0]]&&positions[e[1]])
+ }else if(mode===1){
+ W=1000;H=695;xy('gallery',142,100);xy('actor',500,64);xy('base',500,247,258,128,true);xy('door',858,100);xy('can',142,435);xy('open',500,435);xy('close',858,435);xy('event',500,618,246);
+ master=links.filter(e=>['gallery|base','base|actor','door|base','base|can','base|open','base|close','open|event'].includes(e[0]+'|'+e[1]));
+ }else if(mode===2){
+ W=1000;H=665;
+ xy('e0',140,97,226,108);xy('can',140,321,226,108);xy('e1',500,183,228,128);xy('open',860,97,228,108);xy('e2',860,326,228,108);
+ xy('event',140,556,235,108);xy('e3',500,556,228,108);xy('e4',860,556,228,108);master=bpLinks
+ }else{
+ let groups=[[root]],seen=new Set([root]);for(let i=1;i<=depth;i++){let list=[];for(let id of groups[i-1])for(let e of inL(id)){let from=e[0];if(seen.has(from))continue;seen.add(from);list.push(from);master.push([id,from,e[2]===10||master.some(p=>p[1]===id&&p[2]===10)?10:i===1?8:9,e[3],e[4],e[5]])}if(!list.length)break;groups.push(list)}
+ W=max(860,groups.length*340-24);H=max(572,...groups.map(g=>g.length*129+44));groups.forEach((g,i)=>{let gap=min(165,(H-131)/max(1,g.length-1));g.forEach((id,j)=>xy(id,W/2+(i-(groups.length-1)/2)*338,H/2+gap*(j-(g.length-1)/2),i?222:244,i?88:128,i===0))})
+ }
+ colors=[...new Set(master.map(e=>e[2]))].sort((a,b)=>a-b);edges=master.filter(e=>!hidden.has(e[2]))
+}
+addCss(`
+#hud button{pointer-events:auto;font-size:11px;color:#c7b6ff;background:#29273e;padding:3px 7px}
+#hud b{font-weight:500;color:#b9c3d9}.node.weak{opacity:.32}.node.dimmed{opacity:.47}
+.bpNode{border-radius:11px;background:#1e2332}.bpNode .bpTop{display:flex;align-items:center;gap:8px;padding:0 12px;height:40px;font-weight:600;font-size:15px;background:color-mix(in srgb,var(--c) 23%,#191c28);color:#f7f5ff;border-radius:10px 10px 0 0}.bpTop .ico{width:16px;color:var(--c)}
+.bpSub{display:flex;justify-content:space-between;gap:7px;font-size:13px;align-items:center;color:#d3d9e9;padding:6px 14px}.bpSub span:last-child{color:#b4c1d8}
+#legend .grow{min-width:0}.lb{font-size:11px;padding:3px 6px;border-radius:4px;display:inline-block;color:var(--c);background:color-mix(in srgb,var(--c) 12%,transparent)}.tag{font-size:11px;color:#99a6bf}
+#map svg{display:block}.codeLine{display:block;padding:0 8px}.codeLine.marked{background:#c9b5ff14}.ln{display:inline-block;width:30px;color:#687790;user-select:none}
+#legend .ico{width:14px;height:14px}.unit .rel .cut{padding-right:2px}.unit .soft{font-size:12px;padding:6px 10px}.infoNote{margin:4px 0 0;padding:10px 12px;border:1px solid #343846;border-radius:8px;line-height:1.75;color:#aeb9d3;font-size:12px;background:#1b202d}
+#info .hint{font-size:11px;color:#8492ad}.crumbTitle{overflow:hidden;display:block;white-space:nowrap;text-overflow:ellipsis}.pathStep{display:flex;gap:12px;align-items:center;margin:9px 0}
+#dialog select{background:#101521;border:1px solid #363b50;color:#e6edff;border-radius:6px;padding:10px;width:100%;font:13px "Segoe UI","Microsoft YaHei UI",sans-serif}
+`)
+function nodeBox(id,p,ports){
+ const d=item(id),isBP=mode===2&&!route,star=p.central,refs=inL(id).length,outs=outL(id).length;
+ let sty='--c:'+d.c+';width:'+p.w+'px;height:'+p.h+'px;top:'+(p.y-p.h/2)+'px;left:'+(p.x-p.w/2)+'px';
+ let a='<button data-object="'+id+'" class="node '+(star?'root ':'')+(isBP?'bpNode':'')+(d.name.length>=17?' wideName':'')+'" style="'+sty+'" title="'+d.name+' · '+d.desc+'">';
+ if(isBP){
+ const rows={e0:[['交互事件','执行 ▷'],['','Interactor']],can:[['纯函数','Bool ●'],['C++','CanOpen']],e1:[['▷ 执行','True ▷'],['● Condition','False ▷']],open:[['▷ 调用','完成 ▷'],['C++','父类函数']],e2:[['▷ 创建提示',''],['UI','WBP_DoorHint']],event:[['自定义事件','执行 ▷'],['','门已打开']],e3:[['▷ 播放','完成 ▷'],['序列','LS_DoorOpen']],e4:[['▷ 播放',''],['声音','SFX_DoorSlide']]};
+ a+='<div class="bpTop">'+ic(d.type==='fn'?'fn':d.icon)+'<span>'+d.name+'</span></div>'+rows[id].map(([l,r])=>'<div class="bpSub"><span>'+l+'</span><span>'+r+'</span></div>').join('')
+ }else{
+ a+='<div class="nodeTop">'+ico(id)+'<span class="cut" style="font-size:'+(d.name.length>=17?14:star?18:16)+'px">'+d.name+'</span></div><div class="nodeDesc"><em>'+d.kind+'</em><span></span>'+d.desc+'</div>';
+ if(star)a+='<div class="rootMeta">'+(mode===3?ic('impact')+'改动起点':mode===1?ic('code')+'InteractiveDoor.h':ic('arrin')+'被引用 '+refs+'<span class="vl" style="height:13px;margin:0 6px"></span>'+ic('arrout')+'引用 '+outs)+'</div>'
+ }
+ return a+ports+'</button>'
+}
+function draw(){
+ makeLayout();let svg='',tags='',ports={},pathsList=[];
+ for(let id in positions)ports[id]='';
+ function pin(id,x,y,c){let a=positions[id];ports[id]+='<span class="port" style="color:'+c+';left:calc(50% + '+(x-a.x)+'px);top:calc(50% + '+(y-a.y)+'px)"></span>'}
+ function spread(id,side,i){
+ let a=positions[id];let arr=edges.map((e,j)=>[e,j]).filter(([e,j])=>{
+ if(!e.slice(0,2).includes(id))return false;
+ let o=positions[e[0]===id?e[1]:e[0]];return Math.sign(o.x-a.x)===side}).sort(([e],[f])=>positions[e[0]===id?e[1]:e[0]].y-positions[f[0]===id?f[1]:f[0]].y);
+ return (arr.findIndex(k=>k[1]===i)-(arr.length-1)*.5)*min(33,(a.h-30)/max(1,arr.length-1))
+ }
+ edges.forEach(([a,b,k,l],i)=>{
+ let A=positions[a],B=positions[b],x=A.x,y=A.y,X=B.x,Y=B.y,dx=Math.sign(X-x),dy=Math.sign(Y-y),c=K[k][1],path,mx,my,ang,xx,yy;
+ if(!route&&mode===2&&a==='open'&&b==='event'){
+ y+=A.h/2;Y-=B.h/2;mx=500;my=437;
+ path='M'+x+' '+y+' C'+x+' 200 681 153 681 260 V386 Q681 437 631 437 H194 Q140 437 140 '+Y;
+ xx=X;yy=Y-17;ang=90
+ }else if(!dx){
+ y+=dy*A.h/2;Y-=dy*B.h/2;mx=x;my=(y+Y)/2;path='M'+x+' '+y+'V'+Y;ang=dy*90;xx=X;yy=Y-dy*15
+ }else{
+ x+=dx*A.w/2;X-=dx*B.w/2;y+=spread(a,dx,i);Y+=spread(b,-dx,i);
+ if(mode===2&&!route){y+=14;Y+=14;if(a==='e0'||a==='can')y-=2;}
+ mx=(x+X)/2;my=(y+Y)/2;path='M'+x+' '+y+'C'+(x+(X-x)*.55)+' '+y+' '+(X-(X-x)*.55)+' '+Y+' '+X+' '+Y;
+ ang=dx===1?0:180;xx=X-14*dx;yy=Y
+ }
+ if(a==='e1'&&b==='e2'&&mode===2){mx+=31;my+=41}let dash=k===0?'7 5':k===10?'3 6':k===7?'8 5':'';
+ pin(a,x,y,c);pin(b,X,Y,c);pathsList.push(path);
+ svg+='<g data-wire="'+i+'"><path d="'+path+'" fill="none" stroke="'+c+'" stroke-width="6" opacity=".105"/><path d="'+path+'" fill="none" stroke="'+c+'" stroke-width="2.1" stroke-dasharray="'+dash+'"/><path d="M-5 -4.5 4 0 -5 4.5Z" transform="translate('+xx+' '+yy+') rotate('+ang+')" fill="'+c+'"/></g>';
+ tags+='<button class="label" data-link="'+i+'" style="--c:'+c+';left:'+mx+'px;top:'+my+'px" title="查看关系依据">'+l+'</button>'
+ });
+ $('world').style.width=W+'px';$('world').style.height=H+'px';
+ html('world','<svg id="edges" width="'+W+'" height="'+H+'">'+svg+'</svg>'+Object.keys(positions).map(id=>nodeBox(id,positions[id],ports[id])).join('')+tags);
+ all('[data-object]').forEach(b=>{let id=b.dataset.object;b.onclick=()=>choose(id);b.ondblclick=()=>choose(id,true);b.onmouseenter=()=>hover(id);b.onmouseleave=()=>hover(null)});
+ wire('link',i=>showEdge(i));
+ all('.label').forEach(b=>{b.onmouseenter=()=>hover(null,+b.dataset.link);b.onmouseleave=()=>hover(null)});
+ html('map','<svg viewBox="0 0 '+W+' '+H+'" width="111" height="70">'+pathsList.map((path,i)=>'<path d="'+path+'" stroke="'+K[edges[i][2]][1]+'" stroke-width="7" opacity=".63" fill="none"/>').join('')+Object.entries(positions).map(([id,a])=>'<rect x="'+(a.x-a.w*.44)+'" y="'+(a.y-a.h*.35)+'" width="'+(a.w*.88)+'" height="'+(a.h*.7)+'" rx="14" fill="'+item(id).c+'" opacity=".77"/>').join('')+'<rect id="lens" fill="#9385ff19" stroke="#d4cbff" stroke-width="8" rx="10"/></svg>');
+ html('legend',colors.map(i=>'<button data-color="'+i+'" class="'+(hidden.has(i)?'off':'')+'"><i class="dash" style="--c:'+K[i][1]+';'+([0,7,10].includes(i)?'border-top-style:dashed':'')+'"></i>'+K[i][0]+'</button>').join('')+'<span class="grow"></span>'+(colors.length?'<small>点击筛选</small>':'<small>此示例未收录更多关系</small>'));
+ wire('color',i=>{hidden.has(i)?hidden.delete(i):hidden.add(i);activeEdge=null;render()});
+ let what=route?'最短路径':mode===0?'一层关系':mode===1?'Gallery  /  交互模块':mode===2?'BP_GalleryDoor · EventGraph':'反向追踪 · '+depth+' 层';
+ html('hud',ic(['ref','code','bp','impact'][mode])+'<b>'+what+'</b>'+(!route&&mode===0&&root==='door'?'<button id="extras">'+(expanded?'精简视图':'+ 2 条折叠')+'</button>':mode===3?'<button id="changeDepth">'+(depth===2?'展开第三层':'只看两层')+'</button>':route?'<button id="endroute">退出路径</button>':''));
+ if($('extras'))action('extras',()=>{expanded=!expanded;if(!expanded&&['can','event'].includes(sel))sel=root;activeEdge=null;render()});
+ if($('changeDepth'))action('changeDepth',()=>{depth=depth===2?3:2;activeEdge=null;sel=root;render()});
+ if($('endroute'))action('endroute',()=>restore(trail,future));
+ html('stats',ic('ref')+Object.keys(positions).length+' 个节点<span class="vl"></span>'+edges.length+' 条可见关系');
+ html('crumb','<span>'+names[mode]+'</span>'+ic('next')+'<b class="crumbTitle">'+(route?'查找路径':mode===2?'BP_GalleryDoor':item(root).name)+'</b>');
+ transform();highlight()
+}
+function hover(id,i=null){let near=new Set();let active=id||i!=null;
+ edges.forEach((e,j)=>{let high=!active||e.slice(0,2).includes(id)||i===j;let wire=document.querySelector('[data-wire="'+j+'"]'),lab=document.querySelector('[data-link="'+j+'"]');wire.style.opacity=lab.style.opacity=high?1:.19;if(high){near.add(e[0]);near.add(e[1])}});
+ all('[data-object]').forEach(b=>b.classList.toggle('weak',!!active&&!near.has(b.dataset.object)&&b.dataset.object!==id))
+}
+function highlight(){
+ all('[data-object]').forEach(b=>{b.classList.toggle('sel',activeEdge==null?b.dataset.object===sel:edges[activeEdge].slice(0,2).includes(b.dataset.object));b.classList.toggle('dimmed',hidden.size>0&&!edges.some(e=>e.slice(0,2).includes(b.dataset.object))&&b.dataset.object!==root)});
+ all('.label').forEach(b=>b.classList.toggle('high',+b.dataset.link===activeEdge))
+}
+function showEdge(i){$('info').scrollTop=0;activeEdge=i;let [a,b,k,name,file,why]=edges[i];sel=a;highlight();tree();$('ititle').textContent='关系依据';$('fav').style.visibility='hidden';
+ let orig=mode===3&&!route?links.find(e=>e[1]===a&&e[0]===b):links.find(e=>e[0]===a&&e[1]===b);
+ let detail=why||orig?.[5]||item(a).desc+'与'+item(b).desc+'之间的'+K[k][0]+'连接。';
+ html('info','<div class="unit"><span class="lb" style="--c:'+K[k][1]+'">'+K[k][0]+' · '+name+'</span><div style="height:13px"></div>'+refRow(a,'')+'<div class="dim" style="padding:3px 0 3px 14px">↓</div>'+refRow(b,'')+'</div><div class="unit"><h3>示例位置</h3><div class="mini">'+(file||orig?.[4]||'BP_GalleryDoor · EventGraph')+'</div><p class="sm dim" style="margin:14px 0">'+safe(detail)+'</p><div class="infoNote">'+(k===10?'动态目标待验证，不能据此确定实际触发。':mode===3?'箭头从改动起点指向可能受影响的对象。':'依据来自样稿内置的静态示例。')+'</div></div><div class="unit"><button id="backNode" class="soft">'+ic('prev')+'节点详情</button></div>');
+ wireRef();action('backNode',()=>choose(a))
+}
+function transform(){
+ const w=$('stage').clientWidth,h=$('stage').clientHeight;
+ const fit=min((w-20)/W,(h-105)/H),s=z*fit;
+ let x=(w-W*s)/2+px,y=(h-H*s)/2-14+py;
+ $('world').style.transform='translate('+x+'px,'+y+'px) scale('+s+')';$('pct').textContent=round(100*z)+'%';
+ if($('lens')){let m=$('lens');let x0=clamp(-x/s,0,W),y0=clamp(-y/s,0,H);m.setAttribute('x',x0);m.setAttribute('y',y0);m.setAttribute('width',clamp((w-x)/s-x0,0,W-x0));m.setAttribute('height',clamp((h-y)/s-y0,0,H-y0));m.style.opacity=z>1||px||py?.9:0}
+}
+function render(){
+ all('nav button').forEach((b,i)=>b.classList.toggle('on',i===mode));
+ $('back').disabled=!trail.length;$('next').disabled=!future.length;
+ $('filter').classList.toggle('on',hidden.size>0);draw();tree();inspector()
+}
+function refRow(id,label,col='#939eb7'){
+ let d=item(id);return '<button class="rel" data-ref="'+id+'" title="'+d.name+' · '+d.desc+'">'+ico(id)+'<span class="grow cut">'+d.name+'</span><small style="color:'+col+'">'+label+'</small></button>'
+}
+function wireRef(){all('#info [data-ref]').forEach(b=>{b.onclick=()=>{let id=b.dataset.ref;if(positions[id])choose(id);else go(0,id)};b.onmouseenter=()=>{if(positions[b.dataset.ref])hover(b.dataset.ref)};b.onmouseleave=()=>hover(null)})}
+function snippet(id){
+ let [start,txt]=dataCpp[id]||[1,'// '+item(id).desc];
+ modal('C++ 定义预览','<div class="mono dim">'+item(id).path+'</div><pre>'+txt.split('\n').map((s,i)=>'<span class="codeLine '+(s.includes('Broadcast')||s.includes('void OpenDoor')?'marked':'')+'"><span class="ln">'+(i+start)+'</span>'+safe(s)+'</span>').join('')+'</pre><p class="sm">演示代码节选 · 未打开本机源文件</p><div class="row"><button class="primary" id="defRef">查看引用</button><button class="soft" id="defCpp">C++ 结构</button><button id="defImpact" class="soft">影响分析</button></div>');
+ action('defRef',()=>{closePop();go(0,id)});action('defCpp',()=>{closePop();go(1,id)});action('defImpact',()=>{closePop();go(3,id)})
+}
+function inspector(){
+ $('info').scrollTop=0;$('fav').style.visibility='visible';$('fav').classList.toggle('filled',stars.has(sel));$('ititle').textContent=mode===3?'影响详情':'节点详情';
+ let d=item(sel),isBp=sel==='door',hasCode=!!dataCpp[sel],switchToBp=mode!==2&&isBp;
+ let mainOp=hasCode?'code':switchToBp?'bp':!ids.includes(sel)?'pos':sel===root&&mode===0?'origin':'focus';
+ let primary=({code:['code','查看代码'],bp:['bp','展开蓝图'],pos:['bp','蓝图位置'],origin:['link','查找路径'],focus:['target',mode===3?'引用网络':'以此为中心']})[mainOp];
+ let alt=(mode===3&&mainOp!=='focus')?'refs':(sel!==root&&mode!==2&&(hasCode||isBp))?'refs':mode===3?'path':'impact';
+ let part='<div class="unit"><div class="row">'+ico(sel,true)+'<div class="grow"><b class="titleName cut">'+d.name+'</b><small>'+d.kind+' · '+d.desc+'</small></div></div><div class="mini">'+d.path+'</div><div class="row" style="margin-top:13px;gap:7px"><button id="detail" class="primary">'+ic(primary[0])+primary[1]+'</button><button class="soft" id="inspectAlt">'+(alt==='refs'?ic('target')+'聚焦':alt==='path'?ic('branch')+'查找路径':ic('impact')+'影响分析')+'</button></div></div>';
+ let local=mode===2||mode===3||!!route;
+ let subset=local?edges:links;
+ let incoming=subset.filter(e=>e[1]===sel),outgoing=subset.filter(e=>e[0]===sel);
+ function sec(list,key,name,icon){if(!list.length)return '';return '<div class="unit"><div class="bt"><h3 class="row">'+ic(icon)+name+'</h3><span class="cnt">'+list.length+'</span></div>'+list.map(e=>refRow(e[key],e[3],K[e[2]][1])).join('')+'</div>'}
+ if(mode===3&&!route){
+ let direct=edges.filter(e=>e[0]===root&&e[2]===8),indirect=edges.filter(e=>e[2]===9),possible=edges.filter(e=>e[2]===10);
+ let full=new Set(possible.map(e=>e[1]));let indirectKnown=indirect.filter(e=>{if(full.has(e[0])){full.add(e[1]);possible.push(e);return false}return true});
+ part+='<div class="unit"><div class="bt"><h3>改动起点</h3><b class="p">'+item(root).name+'</b></div><p class="sm dim">沿反向引用逐层查找，列出建议复核的对象。实际是否受影响需要测试。</p></div>';
+ part+=sec(direct,1,'直接依赖','arrin')+sec(indirectKnown,1,'间接依赖','branch')+sec(possible,1,'待确认','tip');
+ if(!edges.length)part+='<div class="unit dim">示例范围内没有可见的上游依赖。</div>'
+ }else{
+ part+=sec(incoming,0,mode===2?'输入与调用':route?'前一节点':'被谁引用','arrin')+sec(outgoing,1,mode===2?'后续执行':route?'后一节点':'引用了谁','arrout');
+ if(mode===0&&root==='door'&&sel==='door'&&!expanded)part=part.replace(refRow('can','条件',K[1][1]),'').replace(refRow('event','监听',K[7][1]),'');
+ if(mode===0&&root==='door'&&sel==='door'&&!expanded)part+='<button id="reveal" class="p sm" style="margin:6px 9px 0">'+ic('plus')+'显示另外 2 条关系</button>';
+ }
+ part+='<div class="unit" style="border:0"><h3 style="margin-bottom:9px">节点说明</h3><p class="dim sm">'+d.text+'</p>'+(mode===2?'<button class="soft" style="margin-top:12px" id="jumpBP">回到所属蓝图</button>':'')+'</div>';
+ html('info',part);
+ action('detail',()=>{if(hasCode)snippet(sel);else if(switchToBp)go(2,'e1');else if(!ids.includes(sel))modal('蓝图节点 · '+d.name,'<div class="box mono">'+d.path+'</div><p>'+d.text+'</p>');else if(mainOp==='origin')pathDialog(sel);else go(0,sel)});
+ action('inspectAlt',()=>{if(alt==='refs')go(0,sel);else if(alt==='path')pathDialog(sel);else go(3,ids.includes(sel)?sel:'door')});
+ if($('jumpBP'))action('jumpBP',()=>go(0,'door'));
+ if($('reveal'))action('reveal',()=>{if(root!=='door')go(0,'door');expanded=true;render()});wireRef()
+}
+action('treeTab',()=>{favorites=false;tree()});action('favTab',()=>{favorites=true;tree()});
+action('fav',()=>{stars.has(sel)?stars.delete(sel):stars.add(sel);$('fav').classList.toggle('filled',stars.has(sel));tree();note(stars.has(sel)?'已加入本次收藏':'已移出收藏')});
+action('back',()=>restore(trail,future));action('next',()=>restore(future,trail));
+for(let i=0;i<4;i++)action('mode'+i,()=>go(i,i===0?(ids.includes(sel)?sel:'door'):i===1&&sel==='door'?'base':i===3&&!ids.includes(sel)?'door':sel));
+function search(){
+ modal('搜索工程索引','<label class="box">'+ic('search')+'<input id="q" placeholder="搜索函数名、文件路径、节点或中文说明"><kbd>Esc</kbd></label><div id="matches" style="max-height:408px;overflow:auto"></div><p class="xs">回车定位第一项 · 搜索范围限示例数据</p>');
+ function updateQ(){
+ const q=$('q').value.toLowerCase().trim();
+ let matches=allIds.filter(id=>raw[id].join(' ').toLowerCase().includes(q));
+ html('matches',matches.map(id=>'<button class="rel" data-query="'+id+'">'+ico(id)+'<span class="grow cut">'+item(id).name+'</span><small>'+item(id).kind+' · '+item(id).desc+'</small></button>').join('')||'<p>无匹配项，试试 OpenDoor 或 入口。</p>');
+ all('[data-query]').forEach(b=>b.onclick=()=>{closePop();choose(b.dataset.query,true)})}
+ updateQ();$('q').oninput=updateQ;$('q').focus();$('q').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)document.querySelector('[data-query]')?.click()}
+}
+action('find',search);
+function projectInfo(){
+ modal('湖畔美术馆 · 索引概览','<div class="box">'+badge('cube','#ac9bff',true)+'<div><h3>LakesideGallery.uproject</h3><small>内置示例 · 未打开 UE 工程</small></div></div><p>这个页面模拟项目分析后的浏览体验。所有关系、代码和路径均为示例，未扫描本机或连接 AI。</p><div class="box bt"><span>工程对象</span><b>'+ids.length+'</b><span>引用关系</span><b>'+links.length+'</b><span>蓝图节点</span><b>'+bpIds.length+'</b></div><p>实线代表样例中的调用或引用，虚线表示继承、回调或待确认的关系。点击连线文字可查看依据。</p><button id="startOver" class="primary">查看入口自动门</button>');
+ action('startOver',()=>{closePop();go(0,'door')})
+}
+action('sample',projectInfo);action('project',projectInfo);
+action('help',()=>modal('操作说明','<p>单击图上节点，查看上游、下游和说明。双击把它设为关系中心。点击连线上的文字，可检查这条关系的依据。</p><p><b>查找路径</b> 沿引用方向寻找最短连接。<b>影响分析</b> 沿相反方向查找可能受影响的对象。</p><p>在蓝图逻辑中点击 OpenDoor()，再点「查看代码」即可读到示例 C++ 定义。</p><div class="box"><kbd>Ctrl K</kbd> 搜索 <kbd>F</kbd> 专注画布 <kbd>0</kbd> 复位 <kbd>Esc</kbd> 返回</div>'));
+function findPath(a,b,guess=false){
+ let q=[{nodes:[a],edges:[]}],done=new Set([a]);while(q.length){let r=q.shift(),last=r.nodes.at(-1);if(last===b)return r;
+ for(let e of outL(last)){if((e[2]===10&&!guess)||done.has(e[1]))continue;done.add(e[1]);q.push({nodes:[...r.nodes,e[1]],edges:[...r.edges,e]})}}return null
+}
+function pathDialog(start){
+ const options=ids.map(id=>'<option value="'+id+'">'+item(id).name+' · '+item(id).desc+'</option>').join('');
+ modal('查找引用路径','<p>沿箭头方向查找两个对象之间最短的引用链。</p><div class="pathStep">起点 <select id="from" class="grow">'+options+'</select></div><div class="pathStep">终点 <select id="to" class="grow">'+options+'</select></div><div class="bt"><label class="row sm"><input type="checkbox" id="possible">包含可能关联</label><button id="swap" class="soft">交换起终点</button></div><div class="box sm" id="routeHint"></div><button id="trace" class="primary">在画布中显示</button>');
+ $('from').value=ids.includes(start)?start:'trigger';$('to').value=start==='open'?'event':'open';let result;
+ function calc(){result=findPath($('from').value,$('to').value,$('possible').checked);let same=$('from').value===$('to').value;$('trace').disabled=!result||same;html('routeHint',same?'请选择不同的对象':result?'<span style="overflow-wrap:anywhere">'+result.nodes.map(id=>item(id).name).join('  →  ')+'</span>':'示例中没有这个方向的路径，可交换起点和终点。')}
+ ['from','to','possible'].forEach(k=>$(k).onchange=calc);action('swap',()=>{let a=$('to').value;$('to').value=$('from').value;$('from').value=a;calc()});calc();
+ action('trace',()=>{remember();closePop();mode=0;route=result;sel=root=result.nodes[0];activeEdge=null;hidden.clear();px=py=0;z=1;render()})
+}
+action('path',pathDialog);
+action('filter',()=>{
+ modal('关系筛选','<p>选择画布显示的连线类型，底部图例也能直接开关。</p><div class="box" style="flex-wrap:wrap">'+colors.map(i=>'<label class="row" style="padding:5px;color:'+K[i][1]+'"><input type="checkbox" data-key="'+i+'" '+(hidden.has(i)?'':'checked')+'>'+K[i][0]+'</label>').join('')+'</div><div class="row"><button id="useFilter" class="primary">应用</button><button id="noFilter" class="soft">显示全部</button></div>');
+ action('useFilter',()=>{hidden=new Set(all('[data-key]:not(:checked)').map(b=>+b.dataset.key));activeEdge=null;closePop();render()});action('noFilter',()=>{hidden.clear();activeEdge=null;closePop();render()})
+});
+const side=(k,on)=>{app.classList.toggle(k+'Off',on);transform()};
+action('hideLeft',()=>side('left',true));action('showLeft',()=>{side('left',false);if(compact)side('right',true)});action('hideRight',()=>side('right',true));action('showRight',()=>{side('right',false);if(compact)side('left',true)});
+function fullscreen(){if(!focusState){focusState=[app.classList.contains('leftOff'),app.classList.contains('rightOff')];side('left',true);side('right',true)}else{side('left',focusState[0]);side('right',focusState[1]);focusState=null}$('expand').innerHTML=ic(focusState?'expand2':'expand');$('expand').title=focusState?'返回常规视图':'专注画布 F';reset()}
+action('expand',fullscreen);
+function reset(){px=py=0;z=1;transform()}
+function zoom(d,cx=0,cy=0){let t=clamp(round((z+d)*10)/10,.5,3);px=cx-(cx-px)*t/z;py=cy-(cy-py)*t/z;z=t;transform()}
+action('minus',()=>zoom(-.1));action('plus',()=>zoom(.1));action('pct',reset);action('fit',reset);
+let pointer;
+$('stage').onpointerdown=e=>{if(e.target.closest('button'))return;pointer=[e.clientX,e.clientY,px,py];$('stage').setPointerCapture(e.pointerId)};
+$('stage').onpointermove=e=>{if(!$('stage').hasPointerCapture(e.pointerId))return;const q=+app.style.zoom;px=pointer[2]+(e.clientX-pointer[0])/q;py=pointer[3]+(e.clientY-pointer[1])/q;transform()};
+$('stage').addEventListener('wheel',e=>{e.preventDefault();let r=$('stage').getBoundingClientRect(),q=+app.style.zoom;zoom(e.deltaY>0?-.1:.1,(e.clientX-r.left-r.width/2)/q,(e.clientY-r.top-r.height/2)/q+14)},{passive:false});
+action('map',e=>{let r=$('map').getBoundingClientRect();z=max(1.2,z);let k=min(($('stage').clientWidth-20)/W,($('stage').clientHeight-105)/H)*z;px=(.5-(e.clientX-r.left)/r.width)*W*k;py=(.5-(e.clientY-r.top)/r.height)*H*k;transform()});
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'){if($('pop').style.display==='flex')closePop();else if(focusState)fullscreen();else if(activeEdge!=null)choose(sel);else if(route)restore(trail,future);else reset();return}
+ if(e.target.matches('input,select')||$('pop').style.display==='flex')return;
+ if((e.ctrlKey&&e.key.toLowerCase()==='k')||e.key==='/'){e.preventDefault();search()}else if(e.key==='f'&&!e.ctrlKey)fullscreen();else if(e.key==='0'&&!e.ctrlKey)reset()
+});
+addCss(`
+#app.narrow{--right:256px;--left:211px}
+#app.narrow .node .nodeDesc{font-size:14px}
+#app .node .nodeDesc em{font-size:13px}#app.narrow .node .nodeDesc em,#app.narrow .label{font-size:14px}
+#app.narrow .node .nodeTop{gap:8px;padding:0 11px}
+#app.narrow .node .nodeTop .cut{font-size:17px!important}
+#app.narrow .node.wideName .nodeTop .cut{font-size:15px!important}
+#app.narrow .node.root .nodeTop .cut{font-size:19px!important}
+#app.narrow .node.root.wideName .nodeTop .cut{font-size:16px!important}
+#app.narrow .unit .row .soft{padding:6px 8px}
+#app .bpNode{display:flex;flex-direction:column;gap:0;align-items:stretch;justify-content:flex-start}
+#app .bpNode .bpTop{height:40px}
+#app .bpNode .bpSub{flex:1}
+#app .node .rootMeta{font-size:13px}
+#app #legend button:hover{color:#fff}
+#app .label:focus-visible{outline:2px solid var(--c)}
+#app #dialog .rel .badge{font-size:10px}
+#app.narrow header{gap:11px}
+#app.narrow #find{width:196px}
+#app.narrow .unit .bt{margin-bottom:5px}
+#app.narrow .unit .rel{padding:5px 0}
+#app.narrow #info .unit{padding:12px}
+#app.narrow #sample .hint{display:inline}
+#app.narrow #leftFoot{padding:8px 14px}
+#app.narrow #legend{gap:11px}
+#app.narrow #legend button{font-size:11px}
+#app .treeItem .branch{height:31px}
+#app .linkInfo{display:block;margin-top:10px;font-size:12px;color:#beb2fc;text-align:left}
+`)
+let compact;
+function resize(){let w=document.documentElement.clientWidth||1130;let small=w<1240;let target=max(975,w);
+ app.style.width=target+'px';app.style.zoom=w/target;app.classList.toggle('narrow',small);
+ if(compact!==small&&!focusState){app.classList.toggle('leftOff',small);compact=small}
+ $('layout').style.height=Math.max(375,innerHeight/Number(app.style.zoom)-80)+'px';if($('lens'))transform()
+}
+window.addEventListener('resize',resize);resize();render()
+</script></body></html>

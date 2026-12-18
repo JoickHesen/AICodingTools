@@ -1,0 +1,27 @@
+# Build output, local state and IDE files
+bin/
+obj/
+.vs/
+.vscode/
+.idea/
+Data/
+Tasks/
+Releases/
+WebView/
+TestResults/
+*.user
+*.suo
+*.log
+*.tmp
+*.bak
+*.pdb
+*.dll
+*.exe
+*.zip
+*.nupkg
+workspace.json*
+.env*
+*.pem
+*.key
+*.pfx
+*.snk
