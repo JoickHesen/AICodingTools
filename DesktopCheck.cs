@@ -46,7 +46,7 @@ internal sealed partial class MainWindow {
                "Nexus Studio title and header");
             Ok(Resource("Graph").Contains("Nexus Studio") && Resource("Lighting").Contains("Nexus Studio"),"demo titles");
             await Eval("$('help').click()");
-            Ok(await Eval("document.body.innerText.includes('Nexus Studio · v1.0.1')")=="true","help name and version");
+            Ok(await Eval("document.body.innerText.includes('Nexus Studio · v1.1.0')")=="true","help name and version");
             await Eval("closeModal()");
             await Eval("document.querySelector('#quick').value='检查主展厅灯光';document.querySelector('#quickSave').click()");
             await WaitFor("prefs.todos.length===1");
@@ -81,14 +81,21 @@ internal sealed partial class MainWindow {
             await Eval("""
               feed={time:Date.now(),errors:[],items:[
                {id:'t1',who:'Orca',title:'确认展厅的照明方案',status:'待处理',body:'主展厅暖色灯光和自然光两个方案已准备好。',time:Date.now()},
-               {id:'t2',who:'Codex',title:'整理蓝图引用关系',status:'进行中',body:'正在核对入口交互和角色引用。',time:Date.now()},
-               {id:'t3',who:'Orca',title:'预览图已归档',status:'新回复',body:'材料已准备好，可在工作目录查看。',time:Date.now()}
-              ]};drawFeed();document.querySelector('[data-msg]').click();$('toJob').click();$('accept').click();
+               {id:'t2',who:'Codex',title:'整理蓝图引用关系',status:'进行中',body:'正在核对入口交互和角色引用。',time:Date.now()-50000},
+               {id:'t3',who:'Orca',title:'预览图已归档',status:'新回复',body:'材料已准备好，可在工作目录查看。',time:Date.now()-120000}
+              ]};drawFeed();
             """);
+            Ok(await Eval("$('mailarea').hidden&&!$('desk').contains($('mailarea'))&&$('inboxCount').textContent==='3'")=="true","separate inbox and unread badge");
+            await Eval("$('p3').click();all('[data-boxes]')[2].click()");
+            Ok(await Eval("page===3&&$('desk').hidden&&$('reader').innerText.includes('照明方案')&&all('[data-msg]').length===1")=="true","pending inbox");
+            await Eval("all('[data-boxes]')[0].click();all('[data-channels]')[2].click();$('mailQuery').value='蓝图';$('mailQuery').oninput()");
+            Ok(await Eval("all('[data-msg]').length===1&&selectedMail==='t2'")=="true","source and search");
+            await Eval("$('mailQuery').value='';$('mailQuery').oninput();all('[data-channels]')[0].click();all('[data-msg]')[0].click();$('toJob').click();$('accept').click()");
             await WaitFor("prefs.todos.some(t=>t.source==='t1')");
             await Eval("document.querySelector('[data-msg]').click();$('read').click()");
             await WaitFor("prefs.seen.includes('t1')");
-            Ok(true,"local read marker and conversion to todo");
+            Ok(await Eval("$('inboxCount').textContent==='2'&&$('toJob').textContent.includes('关联待办')")=="true","local read marker and conversion to todo");
+            await Eval("$('p0').click()");
             await Eval("document.querySelector('[data-edit]').click();$('delete').click();$('accept').click()");
             await WaitFor("prefs.todos.length===2");
             Ok(ws.State.Todos.Count==2,"todo deletion");
@@ -103,15 +110,39 @@ internal sealed partial class MainWindow {
             
             await Eval("$('source').textContent='演示通知';$('local').textContent='测试样本';sel=null;renderFiles();clearTimeout(timer);$('toast').style.opacity=0");
             await Capture("Desk");
-            Ok(await Eval("document.querySelector('#mailarea .bt').offsetHeight<44&&document.querySelector('#selection').clientWidth>0&&document.querySelector('#filebox').scrollWidth<=document.querySelector('#filebox').clientWidth+1")=="true","layout");
+            Ok(await Eval("$('mailarea').hidden&&$('jobarea').clientHeight>$('desk').clientHeight*.9&&document.querySelector('#selection').clientWidth>0&&document.querySelector('#filebox').scrollWidth<=document.querySelector('#filebox').clientWidth+1")=="true","layout");
             await Eval("document.querySelector('[data-file]').click(); document.querySelector('#linkJob').click()");
             await WaitFor("document.getElementById('todoTitle')!==null");
             await Capture("LinkTodo");
-            await Eval("closeModal();document.querySelector('[data-msg]').click()");
-            await WaitFor("document.getElementById('toJob')!==null");
-            await Capture("Message");
-            await Eval("closeModal()");
-            
+            await Eval("closeModal();$('p3').click();all('[data-msg]')[0].click()");
+            await Capture("Inbox");
+            await Eval("$('settings').click()");
+            await Capture("Settings");
+            await Eval("all('[data-theme]')[1].click();all('[data-accent]')[1].click();$('zoom').value='110';$('zoom').dispatchEvent(new Event('change'));$('dense').click()");
+            Ok(await Eval("app.dataset.tone==='light'&&app.dataset.density==='compact'&&draft.accent==='blue'&&draft.zoom===110&&Math.abs(Number(app.style.zoom)-Math.min(1.1*Math.min(1,innerWidth/1180),innerWidth/980,innerHeight/498))<0.01")=="true","live appearance preview");
+            await Eval("$('cancel').click()");
+            Ok(await Eval("app.dataset.tone==='dark'&&app.dataset.density==='normal'&&prefs.accent==='violet'&&draft===null")=="true","settings cancelled");
+            await Eval("$('settings').click();all('[data-theme]')[1].click();all('[data-accent]')[2].click();$('dense').click();all('[data-config]')[1].click();$('startPage').value='inbox';$('accept').click()");
+            await WaitFor("draft===null&&prefs.startInbox&&prefs.theme==='light'");
+            var persisted=new Workspace(data,TestRoots).State;
+            Ok(persisted.Theme=="light"&&persisted.Accent=="jade"&&persisted.CompactRows&&persisted.StartInbox&&persisted.Todos.Count==2&&persisted.Seen.Count==1,"appearance, startup and previous records persist");
+            await Eval("clearTimeout(timer);$('toast').style.opacity=0");
+            await Capture("LightInbox");
+            await Eval("$('p0').click()");
+            await Capture("LightDesk");
+            await Eval("$('settings').click();$('zoom').value='125';$('zoom').dispatchEvent(new Event('change'));");
+            Ok(await Eval("document.querySelector('header').scrollWidth<=document.querySelector('header').clientWidth+1&&$('app').scrollWidth<=$('app').clientWidth+1&&$('dialog').scrollWidth<=$('dialog').clientWidth+1")=="true","zoomed settings fit");
+            await Eval("all('[data-theme]')[2].click();all('[data-accent]')[4].click();$('cancel').click()");
+            Ok(await Eval("app.dataset.tone==='light'&&prefs.accent==='jade'&&draft===null")=="true","cancel system preview");
+            await Eval("$('p3').click();all('[data-boxes]')[1].click()");
+            Ok(await Eval("all('[data-msg]').length===2&&selectedMail!=='t1'")=="true","unread filter excludes local read");
+            await Eval("$('mailQuery').value='not-found-test-string';$('mailQuery').oninput()");
+            Ok(await Eval("!$('toJob')&&all('[data-msg]').length===0")=="true","empty filter clears message details");
+            await Eval("$('mailQuery').value='';$('mailQuery').oninput();$('p0').click()");
+            await Eval("$('settings').click();$('restoreLook').click();$('accept').click()");
+            await WaitFor("draft===null&&prefs.theme==='dark'&&prefs.startInbox");
+            Ok(ws.State.Accent=="violet"&&!ws.State.CompactRows&&ws.State.StartInbox,"appearance reset preserves other settings");
+            await Eval("clearTimeout(timer);$('toast').style.opacity=0");
             await Eval("$('p1').click()");
             await WaitFor("$('graphFrame').srcdoc.length>10000");
             await Capture("Graph");
@@ -125,6 +156,11 @@ internal sealed partial class MainWindow {
                 var list=source.List(path,"",false,false,CancellationToken.None);
                 lines.Add("READONLY "+path+" "+list.Files.Count);
             }
+            var oldData=Path.Combine(data,"legacy");
+            Directory.CreateDirectory(oldData);
+            File.WriteAllText(Path.Combine(oldData,"workspace.json"),"""{"schema":1,"bot":"Test","sync":false,"pins":["keep"],"seen":["old"]}""");
+            var migrated=new Workspace(oldData,TestRoots).State;
+            Ok(migrated.Theme=="dark"&&migrated.Zoom==100&&migrated.Bot=="Test"&&!migrated.Sync&&migrated.Pins.Contains("keep")&&migrated.Seen.Contains("old"),"1.0 workspace compatible");
             var bots=await inbox.Bots();
             var feed=await inbox.Refresh("技术总监");
             lines.Add("READONLY bots="+bots.Length+" Orca="+feed.Items.Count(n=>n.Who=="Orca")+" Codex="+feed.Items.Count(n=>n.Who=="Codex")+" errors="+string.Join(" | ",feed.Errors));

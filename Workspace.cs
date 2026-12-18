@@ -18,6 +18,11 @@ internal sealed class Preferences {
     public List<string> Seen { get; set; } = [];
     public string Bot { get; set; } = "技术总监";
     public bool Sync { get; set; } = true;
+    public string Theme { get; set; } = "dark";
+    public string Accent { get; set; } = "violet";
+    public int Zoom { get; set; } = 100;
+    public bool CompactRows { get; set; }
+    public bool StartInbox { get; set; }
 }
 
 internal static class Json {
@@ -210,8 +215,22 @@ internal sealed class Workspace {
     public void MarkSeen(string id,bool read) => Commit(x=>{
         x.Seen.RemoveAll(i=>i==id);if(read)x.Seen.Insert(0,id);x.Seen=x.Seen.Take(600).ToList();
     });
-    public void Settings(string bot,bool sync) {
+    public void Settings(JsonElement input) {
+        string bot=input.S("bot"), theme=input.S("theme"), accent=input.S("accent");
         if(string.IsNullOrWhiteSpace(bot)||bot.StartsWith('-')||bot.Length>80)throw new ArgumentException("请选择机器人");
-        Commit(p=>{p.Bot=bot;p.Sync=sync;});
+        if(theme is not ("dark" or "light" or "system") ||
+            accent is not ("violet" or "blue" or "jade" or "amber" or "rose") ||
+            !input.TryGetProperty("zoom",out var value) || !value.TryGetInt32(out int zoom) ||
+            zoom is not (85 or 90 or 100 or 110 or 120 or 125))
+            throw new ArgumentException("请选择支持的主题、颜色和缩放比例");
+        Commit(p=>{
+            p.Bot=bot;
+            p.Sync=input.B("sync");
+            p.Theme=theme;
+            p.Accent=accent;
+            p.Zoom=zoom;
+            p.CompactRows=input.B("compactRows");
+            p.StartInbox=input.B("startInbox");
+        });
     }
 }

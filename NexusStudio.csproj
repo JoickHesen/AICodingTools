@@ -11,7 +11,7 @@
     <Product>Nexus Studio</Product>
     <AssemblyTitle>Nexus Studio</AssemblyTitle>
     <Company>Nexus Studio</Company>
-    <Version>1.0.1</Version>
+    <Version>1.1.0</Version>
     <ApplicationIcon>NexusStudio.ico</ApplicationIcon>
     <PlatformTarget>x64</PlatformTarget>
     <DebugType>none</DebugType>

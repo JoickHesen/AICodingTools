@@ -20,7 +20,10 @@ function modal(title,body){
     hideMenu();html('dialog','<div class="bt"><h2>'+safe(title)+'</h2>'+btn('close','close','关闭')+'</div>'+body);
     $('pop').style.display='flex';$('dialog').scrollTop=0;action('close',closeModal);
 }
-function closeModal(){$('pop').style.display='none';html('dialog','')}
+function closeModal(){
+    $('pop').style.display='none';html('dialog','');
+    if(draft){draft=null;$('dialog').classList.remove('config');applyLook(prefs)}
+}
 action('pop',e=>{if(e.target===$('pop'))closeModal()});
 function menu(e,items){
     e.preventDefault();e.stopPropagation();let m=$('menu');
@@ -53,7 +56,11 @@ function snapshot(d){
     $('source').textContent=prefs.bot;
     $('saveState').textContent='本地保存';
 }
-async function save(cmd,args){let v=await rpc(cmd,args);snapshot(v)}
+async function save(cmd,args){
+    const v=await rpc(cmd,args);
+    snapshot(v);
+    if(cmd==='todo'||cmd==='deleteTodo')drawFeed()
+}
 function breadParts(p){
     let r=roots.filter(v=>under(p,v.path)).sort((a,b)=>b.path.length-a.path.length)[0]?.path||p;
     let parts=[r];for(let step of p.slice(r.length).split('\\').filter(Boolean)){let pr=parts.at(-1);parts.push(pr+(pr.endsWith('\\')?'':'\\')+step)}
@@ -217,71 +224,240 @@ function todoDlg(t={}){
 action('jobNew',()=>todoDlg());
 async function quickSave(){let v=$('quick').value.trim();if(!v||$('quickSave').disabled)return;$('quickSave').disabled=true;try{await save('todo',{title:v});if($('quick').value.trim()===v)$('quick').value='';$('jobsView').selectedIndex=0;drawJobs();$('joblist').scrollTop=0}finally{$('quickSave').disabled=false}}
 action('quickSave',quickSave);$('quick').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)quickSave()};
-let feed={items:[],errors:[],time:0},mailMode=0,syncing=false;
-function drawFeed(){
-    const modes=['全部','待处理','Orca','Codex'],statuses=['待处理','进行中','即将进行','等待中','新回复','已完成'];
-    html('notifytabs',tab(modes,mailMode,'mt'));wire('mt',n=>{mailMode=n;$('msgState').selectedIndex=0;drawFeed();$('mail').scrollTop=0});
-    const unread=n=>!prefs.seen.includes(n.id),needs=feed.items.filter(n=>n.status==='待处理').length;
-    $('needs').textContent=needs+' 待处理';$('needs').style.color=needs?'#ffc077':'#98a2b4';
-    $('bell').classList.toggle('done',!feed.items.some(n=>n.status==='待处理'&&unread(n)));
-    const status=$('msgState').value;
-    let data=feed.items.filter(n=>(mailMode===0||n.who===modes[mailMode]||n.status===modes[mailMode])&&(status==='所有状态'||status===n.status||status==='未读'&&unread(n)));
-    data.sort((a,b)=>Number(b.status==='待处理')-Number(a.status==='待处理')||Number(unread(b))-Number(unread(a))||b.time-a.time);
-    $('feedTotal').textContent=data.length+' 条';
-    let list=data.map((n,i)=>{
-        const c=['#ffbd80','#7dc5ff','#b5a2ff','#e2c582','#8fd8c7','#79d5af'][statuses.indexOf(n.status)]||'#b0bacb';
-        return '<button data-msg="'+i+'" class="msg '+(n.status==='待处理'?'wait ':'')+(unread(n)?'':'read')+'"><div class="bt"><span class="row">'+badge(n.who==='Orca'?'flow':'code',n.who==='Orca'?'#bbabff':'#63d9be')+'<b>'+safe(n.who)+'</b><small>'+fmtDate(n.time,false)+'</small>'+(unread(n)?'<span class="dot"></span>':'')+'</span><span class="chip" style="color:'+c+'">'+safe(n.status)+'</span></div><span class="cut">'+safe(n.title)+'</span>'+(n.body?'<span class="summary">'+safe(n.body.slice(0,145))+'</span>':'')+'</button>'
-    }).join('');
-    let warning=feed.errors.length?'<button class="warn small" id="feedError" style="white-space:normal">部分来源不可用 · 查看详情</button>':'';
-    html('mail',warning+(list||empty(!feed.time?(syncing?'读取本机 Orca…':'点击刷新读取本机动态'):feed.errors.length&&feed.items.length===0?'未连接到 Orca，工作台仍可使用':'没有匹配的通知','inbox')));
-    if($('feedError'))action('feedError',()=>modal('来源状态','<p>'+safe(feed.errors.join('\n'))+'</p>'));
-    wire('msg',i=>messageDlg(data[i]));
-    $('syncstamp').textContent=syncing?'同步中…':feed.time?'上次刷新 '+fmtDate(feed.time)+' · '+(prefs.sync?'前台自动刷新':'手动刷新'):'本地只读来源'
+let feed={items:[],errors:[],time:0},syncing=false,box=0,channel=0,selectedMail='';
+const boxes=[['收件箱','inbox'],['未读','unread'],['待处理','flag'],['进行中','pulse'],['即将进行','clock'],['等待中','pause'],['新回复','bell'],['已完成','check']];
+const channels=[['全部来源','grid'],['Orca','flow'],['Codex','code']];
+function getMailView(){
+    const q=$('mailQuery').value.trim().toLowerCase(), seen=new Set(prefs.seen);
+    const bySource=(n,i)=>!i||n.who===channels[i][0];
+    const byState=(n,i)=>!i||(i===1?!seen.has(n.id):n.status===boxes[i][0]);
+    const matches=feed.items.filter(n=>!q||[n.title,n.body,n.bot,n.who].some(v=>v?.toLowerCase().includes(q)));
+    const scoped=matches.filter(n=>bySource(n,channel));
+    const filtered=matches.filter(n=>byState(n,box));
+    const rows=scoped.filter(n=>byState(n,box)).sort((a,b)=>b.time-a.time);
+    return {seen,rows,counts:boxes.map((_,i)=>scoped.filter(n=>byState(n,i)).length),
+        sources:channels.map((_,i)=>filtered.filter(n=>bySource(n,i)).length)};
 }
-$('msgState').onchange=drawFeed;
-function messageDlg(n){
-    const read=prefs.seen.includes(n.id);
-    modal(n.who+' · '+n.status,'<p class="sm">'+safe(n.bot||(n.who==='Orca'?prefs.bot:'Orca 中的 Codex'))+' · '+fmtDate(n.time)+'</p><h2 style="user-select:text">'+safe(n.title)+'</h2><p class="body">'+safe(n.body||'该来源只提供了当前的任务状态。')+'</p><small>标记只在本机生效，不会回复、关闭或变更源任务。</small><div class="end">'+(n.chat?'<button id="openChat" class="soft">在 Orca 中打开</button>':'')+'<button class="soft" id="read">'+(read?'设为未读':'标为已读')+'</button><button class="primary" id="toJob">转为待办</button></div>');
-    if(n.chat)action('openChat',async()=>{await rpc('chat',{id:n.id});closeModal()});
-    action('read',async()=>{await save('seen',{id:n.id,read:!read});closeModal();drawFeed()});
-    action('toJob',()=>{let exists=prefs.todos.find(t=>t.source===n.id&&!t.done);todoDlg(exists||{title:n.title.slice(0,300),important:n.status==='待处理',source:n.id})})
+function mailOrigin(n){
+    return badge(n.who==='Orca'?'flow':'code',n.who==='Orca'?'#b29aff':'#62d6bc')+'<b>'+safe(n.who)+'</b>';
+}
+function stateLabel(n){
+    const flag=({'待处理':'gold','进行中':'p','已完成':'green','新回复':'green'})[n.status]||'dim';
+    return '<span class="chip" style="--flag:var(--'+flag+')">'+safe(n.status)+'</span>';
+}
+function readMail(n){
+    if(!n){
+        html('reader',empty(feed.items.length?'选择其他分类或调整搜索条件':'暂时没有可阅读的消息','inbox'));
+        return;
+    }
+    const read=prefs.seen.includes(n.id),linked=prefs.todos.find(t=>t.source===n.id&&!t.done);
+    const title=n.title||'无标题消息';
+    html('reader',`<div class="sender row">${mailOrigin(n)}${stateLabel(n)}<span class="grow"></span>
+        <button id="read" class="soft">${ic('unread')}${read?'设为未读':'标为已读'}</button></div>
+        <h1>${safe(title)}</h1>
+        <div class="byline">${safe(n.bot||(n.who==='Orca'?prefs.bot:'Orca 中的 Codex'))} · ${n.time?safe(new Date(n.time).toLocaleString('zh-CN',{hour12:false})):'暂无时间'}</div>
+        <div class="body">${safe(n.body||'该来源只提供了当前任务状态。')}</div>
+        <div class="actions"><button class="primary" id="toJob">${ic(linked?'check':'plus')}${linked?'查看关联待办':'转为待办'}</button>
+        ${n.chat?'<button class="soft" id="openChat">在 Orca 中打开'+ic('go')+'</button>':''}</div>
+        <small>已读和待办只保存在本机，不会回复或关闭原任务。</small>`);
+    if(n.chat)action('openChat',()=>rpc('chat',{id:n.id}));
+    action('read',async e=>{
+        const btn=e.currentTarget;btn.disabled=true;
+        try {await save('seen',{id:n.id,read:!read});drawFeed()}
+        finally{btn.disabled=false}
+    });
+    action('toJob',()=>todoDlg(linked||{title:title.slice(0,300),important:n.status==='待处理',source:n.id}));
+}
+function drawFeed(reset=false){
+    const {seen,rows,counts,sources}=getMailView();
+    const unread=feed.items.reduce((n,m)=>n+Number(!seen.has(m.id)),0);
+    $('inboxCount').textContent=unread>99?'99+':String(unread);
+    $('inboxCount').hidden=!unread;
+    $('p3').title='AI 协同 · '+unread+' 条未读';
+    const rail=(id,items,selected,amounts,choose)=>{
+        html(id,items.map(([label,icon],i)=>`<button class="item ${i===selected?'on':''}" data-${id}="${i}" aria-pressed="${i===selected}">${ic(icon)}${label}<b>${amounts[i]}</b></button>`).join(''));
+        wire(id,i=>{choose(i);drawFeed(true)});
+    };
+    rail('boxes',boxes,box,counts,i=>box=i);
+    rail('channels',channels,channel,sources,i=>channel=i);
+    $('listTitle').textContent=boxes[box][0]+(channel?' · '+channels[channel][0]:'');
+    $('feedTotal').textContent=rows.length+' 条';
+    $('feedError').hidden=!feed.errors.length;
+    if(feed.errors.length){
+        html('feedError','<button id="syncErrors" class="soft">部分来源不可用 · 查看详情</button>');
+        action('syncErrors',()=>modal('来源状态','<p>'+safe(feed.errors.join('\n'))+'</p>'));
+    }
+    const keep=reset?0:$('mail').scrollTop;
+    const previous=selectedMail;
+    const selection=(!reset&&rows.find(m=>m.id===selectedMail))||rows[0];
+    selectedMail=selection?.id||'';
+    html('mail',rows.map((n,i)=>`<button class="letter ${n.id===selectedMail?'active':''} ${seen.has(n.id)?'read':''}" data-msg="${i}" aria-current="${n.id===selectedMail}">
+      <div class="row">${mailOrigin(n)}${stateLabel(n)}<span class="grow"></span><small>${fmtDate(n.time,false)}</small>${seen.has(n.id)?'':'<span class="dot"></span>'}</div>
+      <div class="subject cut">${safe(n.title)}</div><span class="snippet">${safe(n.body?.slice(0,170)||'')}</span></button>`).join('')||
+      empty(syncing?'正在读取消息…':feed.items.length?'没有匹配的消息':feed.time?'暂无消息':'点击刷新读取消息','inbox'));
+    $('mail').scrollTop=keep;
+    wire('msg',(i,b)=>{
+        selectedMail=rows[i].id;
+        all('[data-msg]').forEach(el=>{el.classList.toggle('active',el===b);el.setAttribute('aria-current',el===b)});
+        readMail(rows[i]);$('reader').scrollTop=0;
+    });
+    const oldScroll=reset||previous!==selectedMail?0:$('reader').scrollTop;
+    readMail(selection);
+    $('reader').scrollTop=oldScroll;
+    $('syncstamp').textContent=syncing?'正在刷新…':(feed.time?fmtDate(feed.time)+' · ':'')+(prefs.sync?'每 2 分钟刷新':'手动刷新');
 }
 async function sync(manual=false){
-    if(syncing||testMode||(!manual&&(!prefs.sync||document.hidden||page!==0)))return;
-    syncing=true;$('refreshMail').disabled=true;drawFeed();
+    if(syncing||testMode||(!manual&&(!prefs.sync||document.hidden||![0,3].includes(page))))return;
+    syncing=true;$('refreshMail').disabled=true;$('syncstamp').textContent='正在刷新…';
     const bot=prefs.bot;
-    try{let result=await rpc('sync');if(prefs.bot===bot)feed=result}
-    catch(e){feed.errors=[e.message]}
+    try{const result=await rpc('sync');if(prefs.bot===bot)feed=result}
+    catch(e){if(prefs.bot===bot)feed.errors=[e.message]}
     finally{syncing=false;$('refreshMail').disabled=false;drawFeed();if(prefs.bot!==bot&&prefs.sync)sync()}
 }
-action('refreshMail',()=>sync(true));action('bell',()=>{show(0);mailMode=1;$('msgState').selectedIndex=0;drawFeed();$('mail').scrollTop=0});
-action('settings',async()=>{
-    modal('工作台设置','<label class="form">Orca 通知来源<select class="inp" id="bot"><option>'+safe(prefs.bot)+'</option></select></label><label class="row"><input id="auto" type="checkbox" '+(prefs.sync?'checked':'')+'>工作台显示时每两分钟刷新一次</label><p class="small">读取所选机器人的事项、最近回复和本机 Orca 管理的 Codex 会话。通知正文不保存到工作台数据文件。关闭自动刷新后，可手动刷新。</p><div class="box"><div class="grow"><b>本地记录</b><div class="mono dim">'+safe(dataDir)+'</div></div><button class="soft" id="dataDir">打开</button></div><small id="botStatus">正在读取机器人列表…</small>'+ending('保存设置'));
+action('refreshMail',()=>sync(true));
+$('mailQuery').oninput=()=>drawFeed(true);
+const defaultLook={theme:'dark',accent:'violet',zoom:100,compactRows:false};
+const accents={violet:['紫藤','#bba7ff','#6643c4'],blue:['湖蓝','#85bcff','#1f63c4'],jade:['松绿','#6fdac3','#087460'],amber:['琥珀','#f7ba76','#98500d'],rose:['玫瑰','#fb9db5','#b22b56']};
+const osDark=matchMedia('(prefers-color-scheme:dark)');
+let draft=null;
+function applyLook(choice){
+    const dark=choice.theme==='system'?osDark.matches:choice.theme!=='light';
+    if(app.dataset.tone!==(dark?'dark':'light'))rpc('titlebar',{dark}).catch(()=>{});
+    const [,night,dayColor]=accents[choice.accent]||accents.violet;
+    app.dataset.tone=dark?'dark':'light';
+    app.dataset.density=choice.compactRows?'compact':'normal';
+    app.style.setProperty('--darkAccent',night);
+    app.style.setProperty('--lightAccent',dayColor);
+    fit();
+    if(draft){
+        all('[data-theme]').forEach(b=>{
+            const on=b.dataset.theme===choice.theme;
+            b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)
+        });
+        all('[data-accent]').forEach(b=>{
+            const key=b.dataset.accent,on=key===choice.accent;
+            b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);
+            b.style.setProperty('--sw',accents[key][dark?1:2]);
+        });
+        $('zoom').value=choice.zoom;
+        $('dense').checked=choice.compactRows;
+        $('toneName').textContent=accents[choice.accent][0];
+    }
+}
+osDark.addEventListener('change',()=>{if(prefs)applyLook(draft||prefs)});
+function settings(section=0){
+    if(draft)return;
+    modal('设置',`<div class="configNav">
+        <button data-config="0">${ic('palette')}外观</button>
+        <button data-config="1">${ic('sliders')}通用</button>
+        <button data-config="2">${ic('inbox')}AI 协同</button>
+    </div><div class="configBody">
+    <div data-panel="0">
+      <h3>主题</h3>
+      <div class="themes">${[['dark','深色'],['light','浅色'],['system','跟随系统']].map(([key,name])=>
+        '<button data-theme="'+key+'"><div class="sample '+key+'"><i></i><em></em><span></span></div>'+name+'</button>').join('')}</div>
+      <div class="option"><div><b>强调色</b><small id="toneName"></small></div><div id="accents">
+        ${Object.entries(accents).map(([key,[name]])=>'<button data-accent="'+key+'" aria-label="'+name+'" title="'+name+'"></button>').join('')}</div></div>
+      <label class="option"><div><b>界面缩放</b><small id="scaleHint">相对于窗口自适应大小</small></div>
+        <select class="inp" id="zoom">${[85,90,100,110,120,125].map(x=>'<option value="'+x+'">'+x+'%</option>').join('')}</select></label>
+      <label class="option"><div><b>紧凑列表</b><small>减少目录、文件、待办和消息的行间距</small></div><input type="checkbox" id="dense"></label>
+    </div>
+    <div data-panel="1">
+      <label class="option"><b>启动时打开</b><select id="startPage" class="inp">
+        <option value="desk">工作台</option><option value="inbox">AI 协同</option></select></label>
+      <div class="option"><div><b>本地数据目录</b><small class="mono">${safe(dataDir)}</small></div><button class="soft" id="dataDir">打开目录</button></div>
+      <div class="option"><div><b>Nexus Studio</b><small>Windows x64 · 版本 1.1.0</small></div><small>设置仅保存在本机</small></div>
+    </div>
+    <div data-panel="2">
+      <label class="option"><div><b>Orca 通知来源</b><small id="botStatus">正在读取机器人列表…</small></div>
+        <select class="inp" id="bot"><option>${safe(prefs.bot)}</option></select></label>
+      <label class="option"><div><b>自动刷新</b><small>工作台或 AI 协同在前台时，每两分钟刷新一次</small></div><input id="auto" type="checkbox"></label>
+      <p class="small">收件箱显示所选机器人的事项、最近回复和 Orca 管理的 Codex 会话。关闭自动刷新后，仍可手动刷新。</p>
+    </div></div>`+ending('保存设置','<button id="restoreLook">恢复默认外观</button>'));
+    const dialog=$('dialog');
+    dialog.classList.add('config');
+    draft={...defaultLook,theme:prefs.theme||'dark',accent:prefs.accent||'violet',zoom:prefs.zoom||100,compactRows:!!prefs.compactRows};
+    $('startPage').value=prefs.startInbox?'inbox':'desk';
+    $('auto').checked=prefs.sync;
+    const bot=$('bot');
+    let loaded=false;
+    async function loadBots(){
+        if(loaded)return;
+        loaded=true;
+        try{
+            const bots=await rpc('bots');
+            if(!bot.isConnected)return;
+            html('bot',[...new Set([prefs.bot,...bots])].map(s=>'<option>'+safe(s)+'</option>').join(''));
+            $('botStatus').textContent='本机已连接 · '+bots.length+' 个机器人';
+        }catch(e){if(bot.isConnected)$('botStatus').textContent=e.message}
+    }
+    function switchTab(i){
+        all('[data-config]').forEach(b=>b.classList.toggle('on',+b.dataset.config===i));
+        all('[data-panel]').forEach(el=>el.hidden=+el.dataset.panel!==i);
+        $('restoreLook').hidden=i!==0;
+        document.querySelector('.configBody').scrollTop=0;
+        if(i===2)loadBots();
+    }
+    wire('config',switchTab);
+    switchTab(section);
+    all('[data-theme]').forEach(b=>b.onclick=()=>{draft.theme=b.dataset.theme;applyLook(draft)});
+    all('[data-accent]').forEach(b=>b.onclick=()=>{draft.accent=b.dataset.accent;applyLook(draft)});
+    $('zoom').onchange=e=>{draft.zoom=+e.target.value;applyLook(draft)};
+    $('dense').onchange=e=>{draft.compactRows=e.target.checked;applyLook(draft)};
+    action('restoreLook',()=>{Object.assign(draft,defaultLook);applyLook(draft)});
     action('dataDir',()=>rpc('dataDir'));
-    onAccept(async()=>{let changed=prefs.bot!==$('bot').value;
-        await save('settings',{bot:$('bot').value,sync:$('auto').checked});closeModal();$('source').textContent=prefs.bot;
-        if(changed)feed={items:[],errors:[],time:0};drawFeed();if(prefs.sync)sync()
+    applyLook(draft);
+    onAccept(async()=>{
+        const changed=prefs.bot!==bot.value;
+        const next={theme:draft.theme,accent:draft.accent,compactRows:draft.compactRows,zoom:draft.zoom,
+            bot:bot.value,sync:$('auto').checked,startInbox:$('startPage').value==='inbox'};
+        await save('settings',next);
+        closeModal();
+        if(changed){feed={items:[],errors:[],time:0};box=channel=0;$('mailQuery').value=''}
+        drawFeed(changed);
+        if(prefs.sync&&(changed||Date.now()-feed.time>120000))sync();
+        notice('设置已保存');
     });
-    try{let bots=await rpc('bots');if($('bot')){html('bot',[...new Set([prefs.bot,...bots])].map(s=>'<option>'+safe(s)+'</option>').join(''));$('botStatus').textContent='本机已连接 · '+bots.length+' 个机器人'}}
-    catch(e){if($('botStatus'))$('botStatus').textContent=e.message}
-});
-action('help',()=>modal('Nexus Studio · v1.0.1','<p>双击打开内容，右键可收藏、复制路径或关联待办。可执行程序和未列入可直接打开范围的文件只在资源管理器中定位。</p><p>“添加文件”将所选文件复制到当前目录。搜索默认在本层进行，选中“含子目录”可按名称递归查找。每次最多扫描 4 万项，显示 2 千项。隐藏项和系统项默认不显示。</p><p>工作台本地保存待办、收藏、最近打开记录和通知已读标记。通知来自本机 Orca，右上角可选择机器人。关系图谱和灯光与后期使用独立演示数据。</p>'));
+}
+action('settings',()=>settings());
+action('botSettings',()=>settings(2));
+action('help',()=>modal('Nexus Studio · v1.1.0','<p>工作台管理文件和个人待办。双击打开内容，右键可收藏、复制路径或关联待办。添加文件会复制原件，重名时自动编号。</p><p>AI 协同提供独立的收件箱。可按状态和来源筛选，打开消息后标记已读或转为个人待办。</p><p>按 Ctrl + , 打开设置，调整外观、默认启动页和通知来源。关系图谱和灯光与后期使用独立演示数据。</p>'));
 async function show(i){
-    page=i;app.classList.toggle('inDemo',!!i);hideMenu();
-    for(let n=0;n<3;n++)$('p'+n).classList.toggle('on',i===n);
+    page=i;app.classList.toggle('inDemo',i===1||i===2);hideMenu();
+    $('desk').hidden=i!==0;
+    $('mailarea').hidden=i!==3;
+    $('activity').hidden=$('fileSep').hidden=i!==0;
+    $('searchHint').textContent=i===3?'Ctrl F 搜索消息':'Ctrl F 搜索';
+    for(let n=0;n<4;n++){
+        $('p'+n).classList.toggle('on',i===n);
+        $('p'+n).setAttribute('aria-current',i===n?'page':'false');
+    }
     let frames=[$('graphFrame'),$('lightFrame')];
     frames.forEach((f,j)=>f.style.display=i===j+1?'block':'none');
-    if(!i){if(prefs&&Date.now()-feed.time>120000)sync();return}
+    if(i===0||i===3){
+        if(prefs&&Date.now()-feed.time>120000)sync();
+        return
+    }
     let f=frames[i-1];if(!f.srcdoc)f.srcdoc=await rpc('demo',{page:i===1?'graph':'light'})
 }
-for(let i=0;i<3;i++)action('p'+i,()=>show(i));
+for(let i=0;i<4;i++)action('p'+i,()=>show(i));
 function fit(){
-    let w=innerWidth||1440,z=Math.min(1,w/1180);
-    app.style.zoom=z;app.style.width=(w/z)+'px';app.style.height=(innerHeight/z)+'px';app.classList.toggle('compact',w<1390)
+    const w=innerWidth||1440,h=innerHeight||900,ratio=(draft?.zoom||prefs?.zoom||100)/100;
+    const z=Math.min(ratio*Math.min(1,w/1180),w/980,h/498);
+    app.style.zoom=z;app.style.width=w/z+'px';app.style.height=h/z+'px';
+    app.classList.toggle('compact',w/z<1390);app.classList.toggle('narrow',w/z<1160);
+    if($('scaleHint'))$('scaleHint').textContent=z+.001<ratio*Math.min(1,w/1180)?'已按当前窗口大小限制缩放':'相对于窗口自适应大小';
 }
 document.addEventListener('keydown',e=>{
     if(e.key==='Escape'){closeModal();hideMenu();return}
-    if(page!==0||$('pop').style.display==='flex')return;
+    if($('pop').style.display==='flex')return;
+    if(e.ctrlKey&&e.key===','){e.preventDefault();settings();return}
+    if(page===3){
+        if(e.ctrlKey&&e.key.toLowerCase()==='f'){e.preventDefault();$('mailQuery').focus();$('mailQuery').select()}
+        if(e.key==='F5'){e.preventDefault();sync(true)}
+        return
+    }
+    if(page!==0)return;
     if(e.ctrlKey&&e.key.toLowerCase()==='f'){e.preventDefault();$('q').focus();$('q').select()}
     if(e.key==='F5'){e.preventDefault();$('refresh').click()}
     if(e.target.matches('input,textarea,select,button'))return;
@@ -291,12 +467,12 @@ document.addEventListener('keydown',e=>{
     if(e.altKey&&e.key==='ArrowRight')$('forward').click()
 });
 async function boot(){
-    fit();let r=await rpc('init');testMode=r.test;snapshot(r.snapshot);drawJobs();drawFeed();
+    fit();let r=await rpc('init');testMode=r.test;snapshot(r.snapshot);applyLook(prefs);drawJobs();drawFeed();show(prefs.startInbox?3:0);
     await visit(prefs.last,false);ready=true;
     if(r.snapshot.warning)modal('本地数据恢复','<p>'+safe(r.snapshot.warning)+'</p>');
     for(let pl of roots)if(pl.default&&pl.available&&!treeCache.has(pl.path)){await expand(pl.path).catch(()=>{});drawTree()}
     if(!testMode){
-        sync();setInterval(()=>sync(),120000);
+        setInterval(()=>sync(),120000);
         window.addEventListener('focus',()=>{if(Date.now()-feed.time>120000)sync()});
     }
 }

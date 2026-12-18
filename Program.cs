@@ -148,6 +148,11 @@ internal sealed partial class MainWindow:Form {
         var path=a.S("path");
         if(test&&(cmd is "open" or "explorer" or "copyPath" or "addRoot" or "import" or "chat" or "dataDir"))throw new InvalidOperationException("自测不操作外部应用");
         switch(cmd){
+            case "titlebar":{
+                int dark=a.B("dark")?1:0;
+                DwmSetWindowAttribute(Handle,20,ref dark,sizeof(int));
+                return true;
+            }
             case "init":return new{snapshot=ws.Snapshot(),test};
             case "demo":return Resource(a.S("page")=="light"?"Lighting":"Graph");
             case "tree":return await Task.Run(()=>ws.List(path,"",false,true,CancellationToken.None));
@@ -197,7 +202,7 @@ internal sealed partial class MainWindow:Form {
             case "seen":ws.MarkSeen(a.S("id"),a.B("read"));break;
             case "sync":return await inbox.Refresh(ws.State.Bot);
             case "bots":return await inbox.Bots();
-            case "settings":ws.Settings(a.S("bot"),a.B("sync"));break;
+            case "settings":ws.Settings(a);break;
             case "chat":await inbox.ShowChat(a.S("id"),ws.State.Bot);return true;
             default:throw new ArgumentException("未知操作");
         }
