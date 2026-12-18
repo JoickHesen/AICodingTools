@@ -1,0 +1,7 @@
+Data/
+WebView/
+workspace.json*
+*.log
+*.tmp
+*.bak
+*.pdb
