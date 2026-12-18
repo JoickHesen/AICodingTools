@@ -1,9 +1,10 @@
 using System.Text.Json;
 using Microsoft.Web.WebView2.Core;
 
-namespace ArcStudio;
+namespace NexusStudio;
 internal sealed partial class MainWindow {
-    const string Lab=@"F:\ArcStudio\Tasks\DesktopV1";
+    static readonly string Lab=Environment.GetEnvironmentVariable("NEXUS_STUDIO_TEST_ROOT")
+        ?? Path.Combine(Path.GetTempPath(),"NexusStudio","SelfCheck");
     string[] TestRoots=[];
     string PrepareTest(){
         string p=Path.Combine(Lab,"Temp","Verify-"+Guid.NewGuid().ToString("N")[..8]);
@@ -32,6 +33,7 @@ internal sealed partial class MainWindow {
             throw new Exception("Timeout: "+cond+" detail "+await Eval("JSON.stringify([window.lastError,document.querySelector('#toast')?.textContent,document.title,document.body.innerText.slice(0,150)])"));
         }
         async Task Capture(string filename){
+            Directory.CreateDirectory(Path.Combine(Lab,"Screenshots"));
             await Task.Delay(440);
             await using var file=File.Create(Path.Combine(Lab,"Screenshots",filename+".png"));
             await view.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,file);
@@ -39,6 +41,13 @@ internal sealed partial class MainWindow {
         try{
             await WaitFor("typeof ready!=='undefined'&&ready");
             Ok(await Eval("rows.length>=11&&page===0")=="true","workspace opened");
+            Ok(Text=="Nexus Studio" && Application.ProductName==Text &&
+               await Eval("document.title==='Nexus Studio' && document.querySelector('.brand').textContent.trim()==='Nexus Studio'")=="true",
+               "Nexus Studio title and header");
+            Ok(Resource("Graph").Contains("Nexus Studio") && Resource("Lighting").Contains("Nexus Studio"),"demo titles");
+            await Eval("$('help').click()");
+            Ok(await Eval("document.body.innerText.includes('Nexus Studio · v1.0.1')")=="true","help name and version");
+            await Eval("closeModal()");
             await Eval("document.querySelector('#quick').value='检查主展厅灯光';document.querySelector('#quickSave').click()");
             await WaitFor("prefs.todos.length===1");
             await Eval("todoDlg({title:'整理展示资料',important:true,path:rows.find(f=>!f.isDir).path});$('accept').click()");

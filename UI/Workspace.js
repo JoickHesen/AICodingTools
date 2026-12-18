@@ -265,7 +265,7 @@ action('settings',async()=>{
     try{let bots=await rpc('bots');if($('bot')){html('bot',[...new Set([prefs.bot,...bots])].map(s=>'<option>'+safe(s)+'</option>').join(''));$('botStatus').textContent='本机已连接 · '+bots.length+' 个机器人'}}
     catch(e){if($('botStatus'))$('botStatus').textContent=e.message}
 });
-action('help',()=>modal('弧光工作台 · v1.0','<p>双击打开内容，右键可收藏、复制路径或关联待办。可执行程序和未列入可直接打开范围的文件只在资源管理器中定位。</p><p>“添加文件”将所选文件复制到当前目录。搜索默认在本层进行，选中“含子目录”可按名称递归查找。每次最多扫描 4 万项，显示 2 千项。隐藏项和系统项默认不显示。</p><p>工作台本地保存待办、收藏、最近打开记录和通知已读标记。通知来自本机 Orca，右上角可选择机器人。关系图谱和灯光与后期使用独立演示数据。</p>'));
+action('help',()=>modal('Nexus Studio · v1.0.1','<p>双击打开内容，右键可收藏、复制路径或关联待办。可执行程序和未列入可直接打开范围的文件只在资源管理器中定位。</p><p>“添加文件”将所选文件复制到当前目录。搜索默认在本层进行，选中“含子目录”可按名称递归查找。每次最多扫描 4 万项，显示 2 千项。隐藏项和系统项默认不显示。</p><p>工作台本地保存待办、收藏、最近打开记录和通知已读标记。通知来自本机 Orca，右上角可选择机器人。关系图谱和灯光与后期使用独立演示数据。</p>'));
 async function show(i){
     page=i;app.classList.toggle('inDemo',!!i);hideMenu();
     for(let n=0;n<3;n++)$('p'+n).classList.toggle('on',i===n);

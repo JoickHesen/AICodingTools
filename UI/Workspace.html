@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>弧光工作台</title><style>
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Nexus Studio</title><style>
 *{box-sizing:border-box}body{margin:0;background:var(--background,#0e1119);color:var(--foreground,#e8ecf7);font-family:var(--font-sans,"Segoe UI","Microsoft YaHei UI",sans-serif)}
 #app{--bg:#12151e;--rail:#191c26;--light:#232735;--border:#303443;--dim:#949db2;--p:#b8a5ff;--white:#eef1fb;--purple:#332e4b;--green:#69d8bd;--blue:#74b7ff;--gold:#ffc182;--left:clamp(220px,17.5%,288px);--right:clamp(264px,20%,335px);position:relative;background:var(--bg);color:var(--white);user-select:none;overflow:hidden;border-radius:var(--radius,12px);font:13px/1.52 "Segoe UI","Microsoft YaHei UI","Microsoft YaHei",sans-serif;color-scheme:dark}
 #app *{scrollbar-width:thin;scrollbar-color:#393d4b transparent}
@@ -13,7 +13,7 @@ h1,h2,h3,p{margin:0}h1{font-size:19px}h2{font-size:15px}h3{font-size:13px}h1,h2,
 .between,.head,.status,.treehead,.sectiontitle{justify-content:space-between}.grow{flex:1;min-width:0}.cut{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;display:block}.mono,kbd{font:12px/1.5 "Cascadia Mono",Consolas,monospace;font-variant-numeric:tabular-nums}
 .vl{width:1px;height:18px;background:#343946;flex:none}.chip{border-radius:5px;padding:3px 8px;background:#292d3b;color:#bac3d6;font-size:11px;white-space:nowrap}.soft{background:#242834;border:1px solid #393e4b;color:#dfe3ef;font-size:12px}.soft:hover{background:#313747}.primary{background:var(--p);color:#221b37;font-weight:600}.primary:hover{background:#cbbdff;color:#15101e}
 header{height:64px;border-bottom:1px solid var(--border);padding:0 19px;gap:16px;background:#151721}
-.brand{width:calc(var(--left) - 29px);font-size:19px;letter-spacing:1.5px;font-weight:650;gap:10px}.brand small{font:600 10px "Segoe UI",sans-serif;letter-spacing:1.9px;color:#858da5}
+.brand{width:calc(var(--left) - 29px);font:650 19px "Segoe UI",sans-serif;letter-spacing:-.45px;gap:9px;white-space:nowrap}
 nav{height:100%;gap:22px}nav button{height:100%;padding:0 6px;position:relative;font-size:14px;border-radius:0;gap:9px;color:#adb6c9}nav button:hover{background:none}nav .on{color:#c7b9ff;font-weight:600}nav .on:after{content:'';position:absolute;left:5px;right:5px;bottom:0;background:var(--p);height:3px;border-radius:2px 2px 0 0}nav .ico{width:18px;height:18px}
 .dot{display:inline-block;width:7px;height:7px;background:var(--green);border-radius:50%;flex:none}
 #bell{position:relative}#bell:after{position:absolute;content:'';top:3px;right:5px;background:#f5b165;width:6px;height:6px;border:2px solid #151721;border-radius:100%}#bell.done:after{display:none}
@@ -125,7 +125,7 @@ input[type=checkbox]{accent-color:var(--p);cursor:pointer}
 #app #quick{padding:2px}
 #app #activity{max-width:45vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #app .demo{min-height:0}
-</style></head><body><div id="app"><header><div class="brand"><svg viewBox="0 0 38 38" width="34" height="34" aria-hidden="true"><defs><linearGradient id="a" x1="0" x2=".94" y1="0" y2="1"><stop stop-color="#ede9ff"/><stop offset="1" stop-color="#977dff"/></linearGradient></defs><path fill="url(#a)" d="M1 31Q17 -6 27 5Q32 11 27 24L22 24Q26 6 20 11Q13 17 7 31Z"/><path d="M6 33Q8 21 37 12Q22 22 20 27L34 32Z" fill="#9c89ff"/><circle cx="30" cy="7" r="2.5" fill="#dbd4ff"/></svg>弧光<small>ARCLAB</small></div>
+</style></head><body><div id="app"><header><div class="brand"><svg width="34" height="34" viewBox="0 0 40 40" aria-hidden="true"><rect x="1" y="1" width="38" height="38" rx="10" fill="#29244c"/><path fill="#ad9bff" d="M8 31V9h6v22zM26 31V18l6-5v18z"/><path fill="#e7e2ff" d="M8 9h7l17 22h-7z"/><circle cx="29" cy="9" r="3.5" fill="#79e3d3"/></svg><span>Nexus Studio</span></div>
 
 <nav><button class="on" id="p0" data-icon="layout">工作台</button><button id="p1" data-icon="map">关系图谱<span class="chip">演示</span></button><button id="p2" data-icon="sun">灯光与后期<span class="chip">演示</span></button></nav>
 <div class="grow"></div><button id="settings" title="通知来源和数据目录"><span data-icon="sliders"></span><span id="source" class="cut" style="max-width:124px">通知设置</span></button><span class="vl"></span><button class="i" id="bell" title="待处理通知" data-icon="bell"></button><small class="row" id="local"><span class="dot"></span>本地工作台</small>

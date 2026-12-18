@@ -2,7 +2,7 @@ using System.Diagnostics;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
-namespace ArcStudio;
+namespace NexusStudio;
 
 internal record Todo(string Id, string Title, string Due, bool Important, string Path, string Source, bool Done, long Created);
 internal record Entry(string Name, string Path, bool IsDir, string Kind, long Size, long Updated, bool Link);

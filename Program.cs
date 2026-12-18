@@ -6,7 +6,7 @@ using System.Runtime.InteropServices;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
-namespace ArcStudio;
+namespace NexusStudio;
 
 internal static class Program {
     [STAThread]
@@ -14,9 +14,15 @@ internal static class Program {
         bool test=args.Length==1&&args[0]=="--self-check";
         ApplicationConfiguration.Initialize();
         string suffix=test?".Verify":".User";
+        // Keep the original instance keys so both versions cannot write the same workspace.
         using var mutex=new Mutex(false,@"Local\ArcStudio.Desktop.1"+suffix,out bool first);
         using var activate=new EventWaitHandle(false,EventResetMode.AutoReset,@"Local\ArcStudio.Show.1"+suffix);
-        if(!first){activate.Set();return 0;}
+        if(!first){
+            activate.Set();
+            if(!test && Process.GetProcessesByName("ArcStudio").Length>0)
+                MessageBox.Show("旧版工作台仍在运行。请先关闭旧窗口，再打开 Nexus Studio。","Nexus Studio",MessageBoxButtons.OK,MessageBoxIcon.Information);
+            return 0;
+        }
         try{
             using var window=new MainWindow(test);
             var registration=ThreadPool.RegisterWaitForSingleObject(activate,(_,_)=>{
@@ -26,7 +32,7 @@ internal static class Program {
             registration.Unregister(null);
             return window.ExitCode;
         }catch(Exception ex){
-            if(!test)MessageBox.Show(ex.Message,"弧光工作台",MessageBoxButtons.OK,MessageBoxIcon.Error);
+            if(!test)MessageBox.Show(ex.Message,"Nexus Studio",MessageBoxButtons.OK,MessageBoxIcon.Error);
             else Console.Error.WriteLine(ex);
             return 1;
         }
@@ -54,7 +60,7 @@ internal sealed partial class MainWindow:Form {
         test=isTest;
         data=test?PrepareTest():LocalData();
         ws=new Workspace(data,test?TestRoots:null);
-        Text="弧光工作台   ·   ArcStudio";
+        Text="Nexus Studio";
         Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         BackColor=Color.FromArgb(17,20,29);
         StartPosition=FormStartPosition.CenterScreen;
@@ -67,7 +73,7 @@ internal sealed partial class MainWindow:Form {
         Controls.Add(web);
         Shown+=async (_,_)=>await StartAsync();
         FormClosing+=(_,e)=>{
-            if(copying&&e.CloseReason==CloseReason.UserClosing){e.Cancel=true;MessageBox.Show(this,"请等文件复制完成后再关闭。","弧光工作台");}
+            if(copying&&e.CloseReason==CloseReason.UserClosing){e.Cancel=true;MessageBox.Show(this,"请等文件复制完成后再关闭。","Nexus Studio");}
             else pendingList?.Cancel();
         };
     }
@@ -76,7 +82,7 @@ internal sealed partial class MainWindow:Form {
         Show();Activate();BringToFront();
     }
     static string Resource(string page){
-        using var stream=Assembly.GetExecutingAssembly().GetManifestResourceStream("ArcStudio.UI."+page+".html")??throw new IOException("界面资源缺失 "+page);
+        using var stream=Assembly.GetExecutingAssembly().GetManifestResourceStream("NexusStudio.UI."+page+".html")??throw new IOException("界面资源缺失 "+page);
         using var r=new StreamReader(stream,Encoding.UTF8);
         return r.ReadToEnd();
     }
@@ -104,11 +110,11 @@ internal sealed partial class MainWindow:Form {
                 loaded=true;
                 if(test)await Verify();
             };
-            using var script = new StreamReader(Assembly.GetExecutingAssembly().GetManifestResourceStream("ArcStudio.UI.Workspace.js")!, Encoding.UTF8);
+            using var script = new StreamReader(Assembly.GetExecutingAssembly().GetManifestResourceStream("NexusStudio.UI.Workspace.js")!, Encoding.UTF8);
             view.NavigateToString(Resource("Workspace").Replace("/* APP_LOGIC */",script.ReadToEnd()));
         }catch(Exception ex){
             if(test)WriteResult("ERROR "+ex);
-            else MessageBox.Show(this,ex.Message,"弧光工作台启动失败",MessageBoxButtons.OK,MessageBoxIcon.Error);
+            else MessageBox.Show(this,ex.Message,"Nexus Studio 启动失败",MessageBoxButtons.OK,MessageBoxIcon.Error);
             ExitCode=1;Close();
         }
     }

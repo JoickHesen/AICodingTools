@@ -4,7 +4,7 @@ using System.Text.Json;
 using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 
-namespace ArcStudio;
+namespace NexusStudio;
 
 internal sealed record Notice(string Id,string Who,string Status,string Title,string Body,long Time,string Chat,string Bot);
 internal sealed record Feed(List<Notice> Items,List<string> Errors,long Time);
