@@ -1,6 +1,6 @@
-# Nexus Studio 1.1.0
+# Nexus Studio 1.1.1
 
-**[下载 Windows x64 完整 ZIP](https://github.com/JoickHesen/AICodingTools/archive/refs/heads/Release.zip)** · [查看对应源码](https://github.com/JoickHesen/AICodingTools/tree/507e125681365cc8e2d6e8a4b2dd35bf41ce78d8)
+**[下载 Windows x64 完整 ZIP](https://github.com/JoickHesen/AICodingTools/archive/refs/heads/Release.zip)** · [查看对应源码](https://github.com/JoickHesen/AICodingTools/tree/60c24522eb38155d574e097cb018aed4635d1771)
 
 1. 确保电脑已安装 [.NET 10 桌面运行时 x64](https://dotnet.microsoft.com/download/dotnet/10.0) 和 [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)。
 2. 解压整个文件夹到可写目录。保留 DLL、JSON 和 `runtimes` 目录，双击 `NexusStudio.exe`。单独下载 EXE 无法运行。
