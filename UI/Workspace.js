@@ -366,7 +366,7 @@ function settings(section=0){
       <label class="option"><b>启动时打开</b><select id="startPage" class="inp">
         <option value="desk">工作台</option><option value="inbox">AI 协同</option></select></label>
       <div class="option"><div><b>本地数据目录</b><small class="mono">${safe(dataDir)}</small></div><button class="soft" id="dataDir">打开目录</button></div>
-      <div class="option"><div><b>Nexus Studio</b><small>Windows x64 · 版本 1.1.1</small></div><small>设置仅保存在本机</small></div>
+      <div class="option"><div><b>Nexus Studio</b><small>Windows x64 · 版本 1.2.0</small></div><small>设置仅保存在本机</small></div>
     </div>
     <div data-panel="2">
       <label class="option"><div><b>Orca 通知来源</b><small id="botStatus">正在读取机器人列表…</small></div>
@@ -421,26 +421,28 @@ function settings(section=0){
 }
 action('settings',()=>settings());
 action('botSettings',()=>settings(2));
-action('help',()=>modal('Nexus Studio · v1.1.1','<p>工作台管理文件和个人待办。双击打开内容，右键可收藏、复制路径或关联待办。添加文件会复制原件，重名时自动编号。</p><p>AI 协同提供独立的收件箱。可按状态和来源筛选，打开消息后标记已读或转为个人待办。</p><p>按 Ctrl + , 打开设置，调整外观、默认启动页和通知来源。关系图谱和灯光与后期使用独立演示数据。</p>'));
+action('help',()=>modal('Nexus Studio · v1.2.0','<p>工作台管理文件和个人待办。双击打开内容，右键可收藏、复制路径或关联待办。添加文件会复制原件，重名时自动编号。</p><p>AI 协同提供独立的收件箱。可按状态和来源筛选，打开消息后标记已读或转为个人待办。</p><p>按 Ctrl + , 打开设置，调整外观、默认启动页和通知来源。</p><p>场景工具箱可体验资产体检、批量处理、场景巡检、氛围管理和漫游辅助。关系图谱、场景工具箱与性能分析使用示例数据，退出后重置，不写入 UE 工程。</p>'));
 async function show(i){
-    page=i;app.classList.toggle('inDemo',i===1||i===2);hideMenu();
+    page=i;hideMenu();
+    const demo=i!==0&&i!==3;
+    app.classList.toggle('inDemo',demo);
     $('desk').hidden=i!==0;
     $('mailarea').hidden=i!==3;
     $('activity').hidden=$('fileSep').hidden=i!==0;
     $('searchHint').textContent=i===3?'Ctrl F 搜索消息':'Ctrl F 搜索';
-    for(let n=0;n<4;n++){
-        $('p'+n).classList.toggle('on',i===n);
-        $('p'+n).setAttribute('aria-current',i===n?'page':'false');
+    for(const button of all('header nav button')){
+        const active=button.id==='p'+i;
+        button.classList.toggle('on',active);
+        button.setAttribute('aria-current',active?'page':'false');
     }
-    let frames=[$('graphFrame'),$('lightFrame')];
-    frames.forEach((f,j)=>f.style.display=i===j+1?'block':'none');
-    if(i===0||i===3){
-        if(prefs&&Date.now()-feed.time>120000)sync();
-        return
-    }
-    let f=frames[i-1];if(!f.srcdoc)f.srcdoc=await rpc('demo',{page:i===1?'graph':'light'})
+    const graph=$('graphFrame');
+    graph.style.display=i===1?'block':'none';
+    $('scenePage').hidden=i!==2&&i!==4;
+    if(i===1&&!graph.srcdoc)graph.srcdoc=await rpc('demo',{page:'graph'});
+    if(i===2||i===4)sceneTools.open(i===4);
+    if(!demo&&prefs&&Date.now()-feed.time>120000)sync();
 }
-for(let i=0;i<4;i++)action('p'+i,()=>show(i));
+for(const button of all('header nav button'))action(button.id,()=>show(Number(button.id.slice(1))));
 function fit(){
     const w=innerWidth||1440,h=innerHeight||900,ratio=(draft?.zoom||prefs?.zoom||100)/100;
     const z=Math.min(ratio*Math.min(1,w/1180),w/980,h/498);
@@ -452,6 +454,9 @@ document.addEventListener('keydown',e=>{
     if(e.key==='Escape'){closeModal();hideMenu();return}
     if($('pop').style.display==='flex')return;
     if(e.ctrlKey&&e.key===','){e.preventDefault();settings();return}
+    if(page===2&&e.ctrlKey&&e.key.toLowerCase()==='f'&&$('assetQuery')?.offsetWidth){
+        e.preventDefault();$('assetQuery').focus();$('assetQuery').select();return
+    }
     if(page===3){
         if(e.ctrlKey&&e.key.toLowerCase()==='f'){e.preventDefault();$('mailQuery').focus();$('mailQuery').select()}
         if(e.key==='F5'){e.preventDefault();sync(true)}

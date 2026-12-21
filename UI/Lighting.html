@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Nexus Studio · 灯光与后期</title><style>
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Nexus Studio · 氛围管理</title><style>
 *{box-sizing:border-box}body{margin:0;background:var(--background,#0e1119);color:var(--foreground,#e8ecf7);font-family:var(--font-sans,"Segoe UI","Microsoft YaHei UI",sans-serif)}
 #app{--bg:#12151e;--rail:#191c26;--light:#232735;--border:#303443;--dim:#949db2;--p:#b8a5ff;--white:#eef1fb;--purple:#332e4b;--green:#69d8bd;--blue:#74b7ff;--gold:#ffc182;--left:clamp(220px,17.5%,288px);--right:clamp(264px,20%,335px);position:relative;background:var(--bg);color:var(--white);user-select:none;overflow:hidden;border-radius:var(--radius,12px);font:13px/1.52 "Segoe UI","Microsoft YaHei UI","Microsoft YaHei",sans-serif;color-scheme:dark}
 #app *{scrollbar-width:thin;scrollbar-color:#393d4b transparent}
@@ -35,8 +35,22 @@ aside,section,main{min-width:0;min-height:0;overflow:auto}aside,section{backgrou
 html,body{overflow:hidden}#app #scene aside,#app #scene section{overflow:auto}#app #scene .head{flex:none}#app #scene #looks{flex:none}#app #scene .zonebtn{padding:8px 7px}#app #scene .zones{max-height:158px}#app #scene .zonebtn .badge{height:22px}#app #scene .unit{padding:12px 14px}
 #app #scene .shade{margin-top:7px}#app #scene .pad{padding:11px 14px}
 #app #scene .head{height:49px}
+@media(max-height:675px){
+ #app #scene .head{height:43px}
+ #app #scene .unit,#app #scene .pad{padding:9px 14px}
+ #app #scene .shade{margin-top:5px}
+ #app #scene .shade .between{margin-bottom:1px}
+ #app #scene .zonebtn{padding-block:6px}
+ #app #scene .lineitem{padding-block:6px}
+ #app #scene .zones{max-height:134px}
+}
+@media(max-height:525px){
+ #app #scene #looks{padding:8px 14px}
+ #app #scene #looks .sectiontitle{margin-bottom:6px}
+ #app #scene #looklist canvas{aspect-ratio:2.5}
+}
 </style></head><body><div id="app"><div id="space"><div class="page visible" id="scene"></div></div>
-<div class="status"><div class="row">湖畔美术馆 · 参数仅在演示中生效</div><div>未连接 UE</div></div>
+
 <div id="pop"><div id="dialog" role="dialog"></div></div><div id="toast"></div></div><script>
 const $=id=>document.getElementById(id),all=s=>Array.from(document.querySelectorAll(s)),paths={
 cube:'M12 2 21 7v10l-9 5-9-5V7z M3 7l9 5 9-5 M12 12v10 M7.5 4.5 16.5 9.5',
@@ -221,7 +235,7 @@ action('markBase',()=>{baseline[zone]=copy(zones[zone]);gallery($('oldArt'),base
 action('synczone',()=>{modal('复制区域参数','<p>将「'+zoneNames[zone]+'」的设置复制到选中区域，可撤销。</p><h3>目标区域</h3><div class="box">'+zoneNames.map((n,i)=>zone===i?'':'<label class="row"><input type="checkbox" data-to="'+i+'">'+n+'</label>').join('')+'</div><h3>复制范围</h3><div class="box"><label class="row"><input type="checkbox" checked id="lcopy">灯光组</label><label class="row"><input type="checkbox" checked id="pcopy">后期处理体积</label></div><button class="primary" id="applyZones">应用所选参数</button>');
  action('applyZones',()=>{let arr=all('[data-to]:checked'),l=$('lcopy').checked,p=$('pcopy').checked;if(!arr.length||(!p&&!l)){note('请勾选目标区域和参数');return}backup();for(let b of arr){let s=zones[+b.dataset.to];for(let [k] of l&&p?sliders:l?lnames:pnames)s[k]=zones[zone][k];s.n=l&&p?zones[zone].n:'自定义'}closePop();refreshS();note('已更新 '+arr.length+' 个区域，可撤销')})});
 action('saveLook',()=>{modal('保存氛围预设','<p>在本次预览中保留当前灯光和后期处理参数。</p><div class="find"><input id="lookname" maxlength="16" value="'+zoneNames[zone]+'方案 '+(looks.length-3)+'"></div><button style="margin-top:16px" class="primary" id="addlook">保存预设</button>');action('addlook',()=>{let n=$('lookname').value.trim();if(!n)return;backup();zones[zone].n=n;looks.push(copy(zones[zone]));closePop();zHead();refreshS();$('looklist').scrollLeft=10000})});
-function fitPage(){let w=document.documentElement.clientWidth||1150;app.style.width=max(1120,w)+'px';app.style.zoom=min(1,w/1120);$('space').style.height=max(385,innerHeight/Number(app.style.zoom)-33)+'px'}
+function fitPage(){let w=document.documentElement.clientWidth||1150;app.style.width=max(1120,w)+'px';app.style.zoom=min(1,w/1120);$('space').style.height=max(1,innerHeight/Number(app.style.zoom))+'px'}
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){closePop();$('scene').classList.remove('full')}if(e.ctrlKey&&e.key==='z'&&!e.target.matches('input')){e.preventDefault();$('sunDo').click()}});
 window.addEventListener('resize',fitPage);fitPage();changeZone(1);
 </script></body></html>

@@ -276,6 +276,7 @@ input[type=checkbox]{accent-color:var(--p);cursor:pointer}
 #app.narrow .mailList .mailTools{padding:14px}
 #app.narrow #reader{padding:16px}
 #app .configNav button{flex:none}
+/* SCENE_STYLE */
 </style></head><body><div id="app"><header><div class="brand"><svg xmlns="http://www.w3.org/2000/svg" width="34" height="34" aria-hidden="true" viewBox="0 0 96 96">
 <defs>
 <linearGradient id="AL" x1="0" y1="0" x2=".24" y2="1"><stop stop-color="#3739B6"/><stop offset=".56" stop-color="#4269E7"/><stop offset="1" stop-color="#3985FA"/></linearGradient>
@@ -288,7 +289,7 @@ input[type=checkbox]{accent-color:var(--p);cursor:pointer}
 <path d="M20 36Q20 22 34 22C38 22 40.7 23.6 43.7 27L76 60Q76 74 62 74C58 74 55.3 72.4 52.3 69Z" fill="url(#AM)"/>
 </svg><span>Nexus Studio</span></div>
 
-<nav><button class="on" id="p0" data-icon="layout">工作台</button><button id="p3" data-icon="inbox">AI 协同<span id="inboxCount" hidden></span></button><button id="p1" data-icon="map">关系图谱<span class="chip">演示</span></button><button id="p2" data-icon="sun">灯光与后期<span class="chip">演示</span></button></nav>
+<nav><button class="on" id="p0" data-icon="layout">工作台</button><button id="p3" data-icon="inbox">AI 协同<span id="inboxCount" hidden></span></button><button id="p1" data-icon="map">关系图谱<span class="chip">演示</span></button><button id="p2" data-icon="kit">场景工具箱<span class="chip">演示</span></button><button id="p4" data-icon="pulse">性能分析<span class="chip">演示</span></button></nav>
 <div class="grow"></div>
 <small class="row" id="local"><span class="dot"></span>本地工作台</small>
 <span class="vl"></span>
@@ -335,7 +336,15 @@ input[type=checkbox]{accent-color:var(--p);cursor:pointer}
   </div>
   <article id="reader" aria-label="消息详情"></article>
 </div>
-<iframe title="关系图谱演示" id="graphFrame" class="demo" sandbox="allow-scripts"></iframe><iframe title="灯光演示" id="lightFrame" class="demo" sandbox="allow-scripts"></iframe>
+<iframe title="关系图谱演示" id="graphFrame" class="demo" sandbox="allow-scripts"></iframe>
+<div id="scenePage" hidden>
+  <div id="toolStrip">
+    <div class="row" id="toolTabs" role="group" aria-label="场景工具"></div>
+    <div class="row" id="sceneSource"><span class="row" data-icon="cube">湖畔美术馆</span><span class="vl"></span>示例数据 · 未连接 UE</div>
+  </div>
+  <div id="toolView"></div>
+  <iframe title="氛围管理 · 分区调光与后期演示" id="lightFrame" sandbox="allow-scripts" hidden></iframe>
+</div>
 <div class="status"><div class="row"><span class="dot"></span><span id="saveState">本地保存</span><span id="fileSep" class="vl"></span><span id="activity">正在打开…</span></div><div class="row"><span id="searchHint">Ctrl F 搜索</span><span class="vl"></span><button id="help" data-icon="help">使用说明</button></div></div>
 <div class="menu" id="menu"></div><div id="pop"><div id="dialog" role="dialog" aria-modal="true"></div></div><div id="toast" role="status"></div>
 </div><script>
@@ -355,6 +364,7 @@ const safe=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAl
 
 Object.assign(paths,{fav:'m12 2 3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z',more:'M4 12h1 M11 12h1 M18 12h1',prev:'M15 5l-7 7 7 7',up:'M5 12l7-7 7 7 M12 5v15',enter:'M20 5v11H4m6-6-6 6 6 5',newdir:'M2 5h7l2 2h11v13H2z M12 10v7 M8.5 13.5h7',pencil:'M3 21l4-1L21 6l-3-3L4 17Z M14 7l3 3',help:'M9 9c0-4 6-4 6 0 0 2-3 2-3 5 M12 17v.1 M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0',offpin:'M6 6 18 18 M18 6 6 18',sort:'M4 5h16 M4 12h11 M4 19h7'});
 Object.assign(paths,{
+ kit:'M3 7h18v13H3z M8 7V4h8v3 M3 12h18 M9 10v4 M15 10v4',
  gear:'M10 2h4l.6 2.6 1.9.8 2.3-1.4 2.8 3-1.4 2.2.8 1.9 2 .5v2.2l-2.5.6-.8 1.9 1.3 2.2-2.8 2.8-2.4-1.4-1.7.8L13.6 23h-3.2l-.6-2.5-1.9-.8-2.2 1.4-2.8-2.8 1.4-2.4-.8-1.8L1 13.6v-3.2l2.5-.6.8-1.9-1.4-2.2L5.7 3 8 4.3l1.5-.6z M15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0',
  unread:'M3 6h12m6 4v9H3V6l9 7 5-4 M21 5a2 2 0 1 1-4 0 2 2 0 0 1 4 0',
  flag:'M5 21V4m0 1c5-5 9 3 15-1v10c-6 4-10-4-15 0',
@@ -362,5 +372,6 @@ Object.assign(paths,{
 });
 all('[data-icon]').forEach(b=>b.insertAdjacentHTML('afterbegin',ic(b.dataset.icon)));
 
+/* SCENE_LOGIC */
 /* APP_LOGIC */
 </script></body></html>

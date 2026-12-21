@@ -81,8 +81,8 @@ internal sealed partial class MainWindow:Form {
         if(WindowState==FormWindowState.Minimized)WindowState=FormWindowState.Normal;
         Show();Activate();BringToFront();
     }
-    static string Resource(string page){
-        using var stream=Assembly.GetExecutingAssembly().GetManifestResourceStream("NexusStudio.UI."+page+".html")??throw new IOException("界面资源缺失 "+page);
+    static string Resource(string page,string ext="html"){
+        using var stream=Assembly.GetExecutingAssembly().GetManifestResourceStream("NexusStudio.UI."+page+"."+ext)??throw new IOException("界面资源缺失 "+page);
         using var r=new StreamReader(stream,Encoding.UTF8);
         return r.ReadToEnd();
     }
@@ -110,8 +110,10 @@ internal sealed partial class MainWindow:Form {
                 loaded=true;
                 if(test)await Verify();
             };
-            using var script = new StreamReader(Assembly.GetExecutingAssembly().GetManifestResourceStream("NexusStudio.UI.Workspace.js")!, Encoding.UTF8);
-            view.NavigateToString(Resource("Workspace").Replace("/* APP_LOGIC */",script.ReadToEnd()));
+            view.NavigateToString(Resource("Workspace")
+                .Replace("/* SCENE_STYLE */",Resource("SceneTools","css"))
+                .Replace("/* SCENE_LOGIC */",Resource("SceneTools","js"))
+                .Replace("/* APP_LOGIC */",Resource("Workspace","js")));
         }catch(Exception ex){
             if(test)WriteResult("ERROR "+ex);
             else MessageBox.Show(this,ex.Message,"Nexus Studio 启动失败",MessageBoxButtons.OK,MessageBoxIcon.Error);

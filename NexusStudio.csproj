@@ -11,7 +11,7 @@
     <Product>Nexus Studio</Product>
     <AssemblyTitle>Nexus Studio</AssemblyTitle>
     <Company>Nexus Studio</Company>
-    <Version>1.1.1</Version>
+    <Version>1.2.0</Version>
     <ApplicationIcon>NexusStudio.ico</ApplicationIcon>
     <PlatformTarget>x64</PlatformTarget>
     <DebugType>none</DebugType>
@@ -20,7 +20,7 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4402.50"/>
-    <EmbeddedResource Include="UI\*.html;UI\*.js"/>
+    <EmbeddedResource Include="UI\*.html;UI\*.js;UI\*.css"/>
   </ItemGroup>
   <Target Name="UseOnlyWindowsFormsWebView" BeforeTargets="ResolveAssemblyReferences">
     <ItemGroup>
