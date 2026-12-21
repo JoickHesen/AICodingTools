@@ -1,0 +1,288 @@
+#app header nav{gap:clamp(4px,1vw,20px);min-width:0;overflow-x:auto;scrollbar-width:none}
+#app header nav button{flex:none}
+#app header .brand{width:auto;margin-right:1vw}
+#app #desk{position:relative;grid-template-columns:var(--lib) 5px minmax(0,1fr) 5px var(--info);overflow:hidden}
+#library,#browserFiles,#viewer,#tasks{display:flex;flex-direction:column;min-height:0;min-width:0;overflow:hidden}
+#library{grid-area:1/1}
+#leftSplit{grid-area:1/2}
+#viewer{grid-area:1/3}
+#rightSplit{grid-area:1/4}
+#app #filesRail{grid-area:1/5}#app #details{overflow:auto;display:block;overflow-wrap:anywhere}
+#library .head,.boardHead,#filesRail .head{height:48px;padding-inline:12px;flex:none;border-bottom:1px solid var(--border)}
+#places{margin:9px 10px}
+#places button{padding:5px}
+#pins,#lastOpen{overflow:auto;padding:0 9px}
+#browserFiles{flex:1}
+#app #dirs{max-height:23%;min-height:55px;padding:0 8px 5px;overflow:auto;border-bottom:1px solid var(--border)}
+#crumb{overflow:auto;scrollbar-width:none}
+.searchrow,.filters{margin:0 10px 7px;gap:5px;flex:none}
+.operations button{padding:5px 7px;font-size:12px}
+.operations #addFiles{margin-left:auto}
+#filesRail .find{min-width:0;flex:1;padding:6px}
+.filters select{flex:1;padding:5px;font-size:12px;background:var(--soft);border-radius:5px}
+.filters option{background:var(--rail)}
+#app #filesRail #filebox{min-height:70px;border:0;border-radius:0}
+#app #filesRail .file{grid-template-columns:minmax(0,1fr) 24px;cursor:pointer;padding:7px 9px;gap:4px}
+#app #filesRail .file .i{display:flex}
+#app #filesRail .file .fname{font-size:12.5px}
+#app #filesRail .file:not(.chosen):not(:hover) .i{opacity:.45}
+#filebox.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(102px,1fr));align-content:start}
+#app #filesRail .tiles .file{display:block;position:relative}
+.tiles .file>.row{flex-direction:column;text-align:center}
+.tiles .file>.row>.grow{width:100%}
+.tiles .badge,.thumb{height:64px;width:100%;border-radius:6px;object-fit:cover}
+.tiles .i{position:absolute;top:7px;right:8px;background:var(--rail)}
+.boardHead{padding:0 6px}
+#stage{flex:1;min-height:0;display:flex;gap:1px;background:var(--border)}
+.pane{flex:1;min-width:0;display:flex;flex-direction:column;background:var(--bg)}
+.canvas{flex:1;min-height:0;overflow:auto;display:flex;padding:clamp(8px,1.3vw,24px);background:radial-gradient(ellipse at center,var(--soft),transparent 80%)}
+.canvas img,.canvas video,.canvas audio{margin:auto;object-fit:contain;flex:none;width:var(--magnify,100%);height:var(--magnify,100%)}
+.canvas audio{height:54px;width:100%}
+.canvas pre{margin:0;user-select:text;white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.8 Consolas,monospace;zoom:var(--magnify,100%)}
+.canvas .message{margin:auto;text-align:center;color:var(--dim);line-height:2}
+.pane .caption{justify-content:center;color:var(--dim);padding:6px;font-size:12px;min-height:36px}
+#controls{justify-content:center;gap:4px;padding:9px;border-top:1px solid var(--border);font-size:12px}
+#controls button{padding:6px}
+#details .unit{padding:16px 13px;display:grid;gap:11px;min-width:0}
+#details .unit>*{min-width:0}
+#details .inp{width:100%;resize:vertical;min-height:76px}
+#details .mono{user-select:text;color:var(--dim)}
+#details .joblink{white-space:normal;text-align:left;justify-content:start;padding:6px 0}
+#selection{display:flex;flex-wrap:wrap}
+#tasks{flex:1;background:var(--bg);border:0}
+#tasks #jobarea{width:min(100%,880px);margin:auto;padding:28px 18px}
+#app #tasks .job{padding:14px 4px;border-bottom:1px solid var(--border)}
+#app #desk.focused #viewer{position:fixed;inset:0;background:var(--bg);z-index:10}
+.focused .boardHead>.i{display:none}
+#app .drawer{position:absolute;inset-block:0;width:min(85%,320px);z-index:5;box-shadow:0 0 0 100vw #0005}
+#app #desk .drawer{grid-area:auto}
+#library.drawer{left:0}
+#filesRail.drawer{right:0}
+#app.slim header{gap:4px;padding:0 6px;height:50px}
+#app.slim .brand,#app.slim #local,#app.slim header .vl,#app.slim header nav button>.ico,#app.slim nav .chip:not(#pending),#app.slim .status{display:none}
+#app.slim #settings{font-size:0;padding:5px;gap:0;flex:none}
+#app.slim nav button{font-size:12px;padding:0 6px}
+#app.slim #dialog{max-width:97%;padding:14px}
+#app.slim #tasks .bt{flex-wrap:wrap}
+#app.slim .canvas{padding:6px}
+#app.slim #controls{gap:1px}
+#app.slim #controls button{padding:4px}
+#app.slim #controls .vl{margin:0}
+#app.slim #pending{padding:2px 4px}
+#app header nav{flex:0 1 auto}
+#app #details textarea{padding:10px;border:1px solid var(--line);background:var(--field);color:var(--white);border-radius:8px;font:inherit;outline-color:var(--p)}
+#app #details .unit{grid-template-columns:minmax(0,1fr)}
+#app #details #selection{min-height:30px}
+#app #details #selection button:last-child{margin-left:auto}
+#app .pane.pad{overflow:auto}
+#app.slim .configNav{flex-wrap:wrap}
+#app.slim #dialog.config{overflow:auto}
+#app.slim #tasks #jobarea{padding:12px}
+#app.slim #tasks .bt{gap:5px}
+#app #filesRail .tiles .empty{grid-column:1/-1}
+#app #stage .canvas img{filter:drop-shadow(0 8px 14px #0002)}
+
+#app #local{white-space:nowrap;flex:none}
+#app:not(.slim) header nav{gap:clamp(4px,.7vw,15px)}
+#app.slim .configBody{padding-inline:12px}
+#app.slim .configBody .option{gap:8px;flex-wrap:wrap}
+#app.slim .config .end{padding:10px;gap:4px;flex-wrap:wrap}
+#app.slim .themes{gap:6px}
+#app.slim #tasks .job{flex-wrap:wrap}
+#app #filesRail .file>.row{overflow:hidden}
+#app #library #dirs{max-height:none;flex:1}
+#app #filesRail #filebox .file:not(.fh){padding:6px 8px}
+#app[data-density=compact] #filesRail #filebox .file:not(.fh){padding:3px 7px}
+
+#controls #prevFile{margin-right:auto}
+#controls #nextFile{margin-left:auto}
+#app.slim #controls .vl{display:none}
+#app.slim #controls{padding-inline:1px}
+
+#filesRail #filePanel{display:flex;min-height:0;flex-direction:column;flex:1;padding-top:12px}
+#app #filesRail .head{padding:0 12px}
+#app #filesRail #details{flex:1;min-height:0}
+#app .boardHead{padding:0 8px;gap:5px}
+.boardHead button{padding:6px 9px;font-size:12px}
+#pending{font-size:11px;background:var(--p);color:var(--onP);padding:1px 6px;border-radius:10px}
+.recentBar{padding:4px 12px;border-bottom:1px solid var(--border);height:39px;flex:none}
+.recentBar small{gap:5px;white-space:nowrap}
+#tasks #jobarea{padding:16px;margin:0}
+.jobGroup{font-size:12px;color:var(--p);margin:18px 0 4px}
+#app #tasks .job{padding:10px 2px}
+#app #tasks .job button.grow{white-space:normal;overflow-wrap:anywhere}
+#app #tasks .bt{flex-wrap:wrap}
+#app #mailarea .mailTools{padding:12px 14px 9px}
+#app #mailarea .mailTools .bt{gap:6px}
+#feedTotal{font-size:12px;color:var(--p)}
+#app #mailarea .mailTools .find{margin:0;min-width:0;flex:1}
+.mailSearch,.mailStates{margin-top:8px;gap:6px}
+#boxes b{font-size:11px;overflow:hidden;text-overflow:ellipsis}
+#mailBack{display:none}
+#app.slim #mailarea{grid-template-columns:100%;grid-template-rows:minmax(0,1fr)}
+#app.slim #mailarea:not(.reading) #reader,#app.slim #mailarea.reading .mailList{display:none}
+#app.slim #mailarea.reading{grid-template-rows:auto minmax(0,1fr)}
+#app.slim #mailarea.reading #mailBack{display:flex;justify-self:start}
+#app.slim #mailarea #reader{overflow-wrap:anywhere}
+#app.slim #mailarea .mailTools{padding:9px}
+#app.slim .boardHead button{padding-inline:5px}
+#app #desk #filesRail.drawer{right:0}
+
+#app.slim header nav{gap:1px}
+#app.slim header nav button{padding:0 3px;gap:3px;font-size:12px}
+#app.slim header{padding-inline:4px;gap:1px}
+#app #desk .recentBar{min-width:0}
+#app #mailarea .mailTools .mailSearch select{font-size:12px}
+
+/* Directory navigation follows the width of the rail, including its drawer. */
+#app #library{container:directory / inline-size}
+#app #directoryHead{padding:0 9px;gap:4px}
+#app #libraryToggle{flex:none;padding:0}
+#app #directoryHead #libraryToggle{color:var(--sub);background:transparent}
+#app #directoryHead #libraryToggle:hover{color:var(--p);background:var(--hover)}
+#app #history{margin:0;padding:7px 9px 9px;display:grid;grid-template-columns:25px 25px 25px 1px minmax(0,1fr) 25px;gap:7px 2px;border-bottom:1px solid var(--border);flex:none}
+#history .vl{margin:0}
+#history #crumb{flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;min-width:0}
+#history #crumb button{flex:none;max-width:100%;padding-inline:4px}
+#history .operations{grid-column:1/-1;gap:4px;min-width:0}
+#history .operations button{font-size:12px;padding:5px 7px;gap:4px}
+#history .operations .i{padding:0}
+#history .operations .ico{width:15px;height:15px}
+#history #overflow{display:none}
+@container directory (max-width:270px){
+    #history #explore{width:25px;font-size:0;padding:5px 0;gap:0}
+    #history .operations button{padding-inline:4px}
+}
+@container directory (max-width:219px){
+    #history #overflow{display:flex;order:-1}
+    #history #explore,#history #pinFolder{display:none}
+    #history #mkdir{margin-left:auto}
+    #history #addFiles{margin-left:3px}
+}
+#app .boardHead small{white-space:nowrap;gap:5px}
+#app .boardHead>button{flex:none}
+.boardHead .on,#compare.on{color:var(--p);background:var(--tint)}
+#app.slim .boardHead{height:42px;padding-inline:3px;gap:3px}
+#app.slim .boardHead>button:not(.i){font-size:0;gap:0}
+#app.slim .boardHead small{font-size:11px}
+#app .focused .boardHead>button{display:none}
+/* Right rail, content-sized file list with independent task scroll */
+#app #filesRail #filePanel{flex:0 1 auto;min-height:115px;max-height:52%}
+#app #filesRail #filebox{flex:0 1 auto;min-height:32px;overscroll-behavior:contain}
+#app #filesRail #filebox .empty{min-height:48px;padding:8px;font-size:12px}
+#app #filesRail #filebox .empty .ico{width:20px;height:20px}
+#app #filesRail:has(#tasks.collapsed) #filePanel{flex:1;max-height:none}
+#app #filesRail #tasks{background:var(--rail);flex:1 1 0;border-top:1px solid var(--line);min-height:112px}
+#app #filesRail #tasks.collapsed{min-height:0;flex:0 0 auto}
+#app #tasks .taskHeader{padding:5px 9px;gap:3px;flex:none}
+#app #tasks #taskToggle{font-size:13px;font-weight:600;gap:5px;padding:5px 0;color:var(--white);flex:none}
+#app #tasks.collapsed #taskToggle svg{transform:rotate(-90deg)}
+#app #tasks #pending{background:var(--tint);color:var(--p)}
+#app #tasks #jobsView{max-width:88px;font-size:12px;color:var(--sub);padding:3px}
+#app #tasks #jobarea{padding:0 11px 4px}
+#app #tasks #add{margin:0 0 3px;flex:none;padding-block:1px}
+#app #tasks .jobGroup{margin:10px 0 3px}
+#app #tasks .job{padding:6px 1px;gap:5px;flex-wrap:nowrap}
+#app #tasks .job button.grow{min-width:0}
+/* Inbox */
+#app #mailarea .mailTools{position:relative;z-index:2;padding:12px 14px 0;flex:none}
+.mailHeading{gap:6px}
+#app #listTitle{font-size:15px;white-space:nowrap}
+#app #feedTotal{font-size:12px;color:var(--dim);white-space:nowrap}
+#app .mailSearch{flex:1;min-width:0;margin:0 2px 0 7px}
+#app #mailarea .mailTools .find{padding:5px 8px;border-color:transparent;background:var(--soft)}
+#app #mailarea .mailTools .find:focus-within{border-color:var(--p)}
+#app #boxes{display:flex;flex:1;gap:15px;margin:0;overflow:auto;scrollbar-width:none}
+#app #boxes .filter,#filterMail{flex:none;background:transparent;padding:7px 0;border-radius:0;gap:4px;font-size:12px;border-bottom:2px solid transparent}
+#app #boxes .filter:hover,#filterMail:hover{color:var(--p)}
+#app #boxes .filter.on,#filterMail.on,#filterMail[aria-expanded=true]{border-color:var(--p);color:var(--p)}
+#app #boxes b{font-size:11px;font-weight:400}
+#app #filterPopup{max-height:min(260px,calc(100vh - 195px));overflow:auto;position:absolute;right:10px;top:calc(100% + 4px);width:min(280px,96%);padding:13px 16px;background:var(--rail);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 28px #0003}
+#filterPopup label{display:flex;align-items:center;justify-content:space-between;margin:10px 0;font-size:12px}
+#app #filterPopup select{display:block;width:66%;margin:0;padding:7px;border:1px solid var(--border);border-radius:6px;background:var(--field)}
+#filterPopup button{font-size:12px}
+#finishFilters{width:100%}
+#appliedFilters{padding:6px 0}
+#appliedFilters button{max-width:58%;padding:3px 7px;font-size:12px;background:var(--soft)}
+#appliedFilters svg{width:13px}
+
+#app #filesRail #tasks .job button.grow b{white-space:normal;overflow-wrap:anywhere}
+
+/* The editor and its toolbar share a frame, without overlaying the draft. */
+#reader .compose{margin-top:auto;padding:12px 0 0;border:0;overflow-wrap:anywhere}
+.replyBox{margin:7px 0;background:var(--field);border:1px solid var(--line);border-radius:11px;overflow:hidden}
+.replyBox:focus-within{border-color:var(--p)}
+#app #reader #reply{display:block;background:transparent;outline:none;color:var(--white);border:0;resize:vertical;margin:0;min-height:64px;padding:11px 13px 5px;line-height:1.55}
+#reader .replyTools{padding:5px 8px 8px;justify-content:flex-end;gap:4px;flex-wrap:wrap}
+#reader .replyTools .i{width:32px;height:32px;color:var(--sub)}
+#reader .replyTools .i:hover{color:var(--p);background:var(--tint)}
+#reader .replyTools .ico{width:18px;height:18px}
+#reader .replyTools button:focus-visible{outline:2px solid var(--p);outline-offset:1px}
+#reader #send{margin-left:5px;font-size:13px;padding:6px 16px}
+#reader #receipt{display:block;font-size:11px;line-height:1.5}
+#viewer{container-type:inline-size}
+#app .boardHead{padding:0 9px;gap:5px}
+#app .boardHead small{margin-inline:3px 5px}
+#openedFiles{overflow:auto;min-width:0;scrollbar-width:none;gap:4px;overscroll-behavior-inline:contain}
+#app #openedFiles button,#recentList button{padding:6px 9px;gap:6px;flex:none;max-width:min(165px,100%);border-radius:7px;font-size:12px}
+#app #openedFiles button:hover,#recentList button:hover{background:var(--hover);color:var(--white)}
+#app #openedFiles button[aria-current=true],#recentList button[aria-current=true]{background:var(--tint);color:var(--p);font-weight:600}
+#app #openedFiles button[aria-current=true]:hover{background:color-mix(in srgb,var(--p) 20%,transparent)}
+#openedFiles button:focus-visible,#recentList button:focus-visible{outline-offset:-2px}
+.fileGlyph{flex:none;color:var(--sub)}
+.fileGlyph.image{color:var(--green)}
+.fileGlyph.video,.fileGlyph.music{color:var(--p)}
+.fileGlyph.code{color:var(--gold)}
+.fileGlyph .ico{height:15px;width:15px}
+#recentList{margin-top:12px}
+#app #recentList button{width:100%;max-width:100%;text-align:left;gap:12px;padding:10px;font-size:13px}
+#recentList small{margin-top:3px;font-weight:400}
+#app .boardHead .panelTools{border-left:1px solid var(--border);padding-left:6px;gap:2px;flex:none}
+#app .boardHead .panelTools button{padding:6px 8px;gap:5px}
+#app .focused .boardHead .panelTools{display:none}
+#app .focused #allRecent:not([hidden]){display:inline-flex}
+@container (max-width:610px){
+    #app .boardHead{padding:0 4px;gap:5px}
+    #app .boardHead .panelTools button{padding:6px;font-size:0;gap:0}
+    #app .boardHead small{font-size:11px;margin:0}
+    #app #openedFiles button{max-width:min(140px,100%);padding-inline:6px}
+}
+@container (max-width:400px){
+    #app .boardHead small .ico{display:none}
+}
+
+/* Split boundaries. The transparent margin expands each hit target. */
+#app .split{position:relative;z-index:3;cursor:col-resize;touch-action:none;background:transparent;user-select:none}
+#app .split:before,#app .split:after{content:'';position:absolute;inset:0 -4px}
+#app .split:after{inset:0 2px;background:var(--border);pointer-events:none}
+#app .split.horizontal{height:7px;flex:0 0 7px;cursor:row-resize}
+#app .split.horizontal:before{inset:-3px 0}
+#app .split.horizontal:after{inset:3px 0}
+#app .split:is(:hover,.drag):after{inset:0 1px;background:var(--p)}
+#app .split.horizontal:is(:hover,.drag):after{inset:2px 0}
+#app.resizing *{user-select:none!important}
+#app #library,#app #filesRail,#app .mailList,#app #filesRail #tasks{border:0}
+#app #filesRail:has(#tasks.collapsed) #jobSplit,#app #filesRail:has(#tasks[hidden]) #jobSplit{display:none}
+#app #filesRail:has(#tasks.collapsed) #tasks{border-top:1px solid var(--line)}
+#app #filesRail:not(:has(#tasks.collapsed)) #filePanel{flex-basis:var(--jobSplit,auto);max-height:52%}
+#app.customFiles #filesRail:not(:has(#tasks.collapsed)) #filePanel{max-height:calc(100% - 185px)}
+#app #filesRail #filePanel #filebox{flex-grow:1}
+#app:not(.slim) #mailarea{grid-template-columns:clamp(320px,var(--mailSplit,35%),calc(100% - 380px)) 5px minmax(0,1fr)}
+#app.slim #mailSplit{display:none}
+#app #mailarea #reader{padding:0;overflow:hidden}
+#app #reader #conversation{min-height:85px;flex:1 1 0;overflow:auto;padding:clamp(15px,2vw,32px);overflow-wrap:anywhere}
+#app #reader .compose{margin:0;padding:7px clamp(12px,1.7vw,30px) 8px;min-height:0;overflow:auto}
+#app #reader #replySplit+.compose{flex:0 0 clamp(166px,var(--replySplit,27%),calc(100% - 100px));display:flex;flex-direction:column}
+#app #reader .replyBox{display:flex;flex-direction:column;flex:1;min-height:88px}
+#app #reader #reply{resize:none;flex:1;min-height:30px;padding-block:7px}
+#app #reader .replyTools{flex:none;padding-block:3px}
+#app #reader .byline{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:none}
+#app #reader #receipt{flex:none}
+#app #reader .empty{align-self:center;margin:auto}
+#stage .caption{flex-wrap:wrap;gap:6px}
+#stage .caption .cut{max-width:42%;min-width:0}
+#stage .caption input,#stage .caption select{width:92px;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:5px;padding:4px}
+#stage .caption button.on{color:var(--p)}
+#stage table{border-collapse:collapse;align-self:flex-start;zoom:var(--magnify);user-select:text;font-size:13px}
+#stage td{border:1px solid var(--line);white-space:pre;padding:6px 10px;min-width:90px}
+#stage td:first-child{position:sticky;left:0;min-width:36px;color:var(--dim);background:var(--bg)}

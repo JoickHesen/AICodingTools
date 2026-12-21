@@ -9,6 +9,8 @@ internal record Entry(string Name, string Path, bool IsDir, string Kind, long Si
 internal record FolderList(List<Entry> Files, int Skipped, bool Limited, string Path);
 internal record Place(string Path, bool Available, bool Default);
 internal sealed class Preferences {
+    public Dictionary<string,string> Notes { get; set; } = new();
+    public Dictionary<string,double> Ratios { get; set; } = new();
     public int Schema { get; set; } = 1;
     public List<string> Extra { get; set; } = [];
     public List<string> Pins { get; set; } = [];
@@ -18,11 +20,11 @@ internal sealed class Preferences {
     public List<string> Seen { get; set; } = [];
     public string Bot { get; set; } = "技术总监";
     public bool Sync { get; set; } = true;
-    public string Theme { get; set; } = "dark";
+    public string Theme { get; set; } = "system";
     public string Accent { get; set; } = "violet";
     public int Zoom { get; set; } = 100;
     public bool CompactRows { get; set; }
-    public bool StartInbox { get; set; }
+    public bool StartInbox { get; set; } = true;
 }
 
 internal static class Json {
@@ -33,7 +35,7 @@ internal static class Json {
         e.TryGetProperty(key,out var a)&&a.ValueKind==JsonValueKind.True;
 }
 
-internal sealed class Workspace {
+internal sealed partial class Workspace {
     readonly string file;
     readonly string[] defaults;
     static readonly StringComparer Eq = StringComparer.OrdinalIgnoreCase;
@@ -59,7 +61,15 @@ internal sealed class Workspace {
             State.Last=Roots.FirstOrDefault(Directory.Exists)??defaults[0];
     }
     static Preferences Read(string path) {
-        var p=JsonSerializer.Deserialize<Preferences>(File.ReadAllText(path),Json.Opt);
+        var root=System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(path))?.AsObject()
+            ??throw new InvalidDataException("偏好记录为空");
+        // A malformed theme must not invalidate unrelated workspace records.
+        foreach(var key in root.Select(kv=>kv.Key).Where(k=>k.Equals("theme",StringComparison.OrdinalIgnoreCase)).ToArray()){
+            if(root[key] is not System.Text.Json.Nodes.JsonValue value ||
+               !value.TryGetValue<string>(out var theme) || theme is not ("dark" or "light" or "system"))
+                root[key]="system";
+        }
+        var p=root.Deserialize<Preferences>(Json.Opt);
         if(p==null || p.Schema!=1 || p.Pins==null || p.Recent==null || p.Todos==null || p.Extra==null || p.Seen==null)
             throw new InvalidDataException("数据格式不支持");
         return p;
@@ -111,6 +121,14 @@ internal sealed class Workspace {
             x.Pins.RemoveAll(v=>!Available(v));x.Recent.RemoveAll(v=>!Available(v));
             if(!Available(x.Last))x.Last=defaults[0];});
     }
+    public void SaveLayout(JsonElement args){
+        var values=new Dictionary<string,double>();
+        var input=args.GetProperty("ratios");
+        foreach(var id in new[]{"leftSplit","rightSplit","mailSplit","replySplit","jobSplit"}){
+            if(input.TryGetProperty(id,out var value)&&value.TryGetDouble(out var n)&&n>0&&n<1)values[id]=n;
+        }
+        Commit(x=>x.Ratios=values);
+    }
     public void Visit(string p){if(!Eq.Equals(p,State.Last))Commit(x=>x.Last=p);}
     public void Pin(string path) {
         if(State.Pins.Contains(path,Eq))Commit(x=>x.Pins.RemoveAll(v=>Eq.Equals(v,path)));
@@ -122,8 +140,8 @@ internal sealed class Workspace {
     static string Kind(string path)=>Path.GetExtension(path).ToLowerInvariant() switch {
         ".doc" or ".docx" or ".ppt" or ".pptx" or ".pdf" or ".md" or ".txt" or ".xlsx" or ".xls" or ".csv" or ".rtf" => "文档",
         ".mov" or ".avi" or ".mp4" or ".wmv" or ".webm" or ".mkv" or ".m4v" => "视频",
-        ".jpg" or ".jpeg" or ".gif" or ".png" or ".exr" or ".webp" or ".bmp" or ".psd" or ".tga" or ".tif" => "图片",
-        ".uasset" or ".umap" or ".fbx" or ".obj" or ".usd" or ".glb" or ".gltf" or ".blend" or ".max" or ".wav" or ".mp3" or ".abc" or ".mat" => "资产",
+        ".jpg" or ".jpeg" or ".gif" or ".png" or ".exr" or ".webp" or ".bmp" or ".psd" or ".ai" or ".tga" or ".tif" => "图片",
+        ".uasset" or ".umap" or ".fbx" or ".obj" or ".usd" or ".glb" or ".gltf" or ".blend" or ".max" or ".dwg" or ".aac" or ".flac" or ".wav" or ".mp3" or ".abc" or ".mat" => "资产",
         ".uproject" or ".zip" or ".rar" or ".7z" or ".exe" or ".apk" or ".pak" or ".utoc" or ".ucas" => "Demo",
         ".h" or ".cpp" or ".cs" or ".py" or ".js" or ".json" or ".ts" or ".ini" or ".html" or ".css" or ".sln" => "代码",
         _=>"其他"
@@ -176,6 +194,7 @@ internal sealed class Workspace {
         File.Move(src,dest,false);
         try{
             Commit(x=>{
+                if(x.Notes.Remove(src,out var note))x.Notes[dest]=note;
                 x.Pins=x.Pins.Select(v=>Eq.Equals(v,src)?dest:v).ToList();
                 x.Recent=x.Recent.Select(v=>Eq.Equals(v,src)?dest:v).ToList();
                 x.Todos=x.Todos.Select(t=>Eq.Equals(t.Path,src)?t with{Path=dest}:t).ToList();

@@ -53,7 +53,7 @@ const kindView={'文件夹':['folder','#eeb879'],'文档':['file','#80b6ff'],'�
 const fileIcon=f=>badge(...(kindView[f.kind]||kindView['其他']));
 function snapshot(d){
     prefs=d.state;roots=d.roots;dataDir=d.dataDir;
-    $('source').textContent=prefs.bot;
+
     $('saveState').textContent='本地保存';
 }
 async function save(cmd,args){
@@ -74,10 +74,11 @@ function drawTree(){
           (opened.has(p)&&kids?kids.map(x=>row(x.path,x.name,level+1,null)).join(''):'')
     }
     html('dirs',roots.map(x=>row(x.path,base(x.path),0,x)).join(''));
-    wire('dir',i=>visit(nodes[i].p));
+    wire('dir',i=>{visit(nodes[i].p);if(sides[0].overlay||!$('details').hidden)openLibrary()});
     wire('toggle',async(i,b,e)=>{e.stopPropagation();let p=nodes[i].p;if(opened.has(p))opened.delete(p);else{await expand(p)}drawTree()});
     all('[data-dir]').forEach(b=>b.oncontextmenu=e=>{
         let {p,rootItem}=nodes[b.dataset.dir], items=[['打开目录','folder',()=>shell(p,true)],['复制路径','copy',()=>copyPath(p)],[prefs.pins.includes(p)?'取消收藏':'收藏','fav',()=>pin(p)]];
+        items.push(['关联待办','check',()=>todoDlg({path:p,title:('处理 '+base(p)).slice(0,300)})]);
         if(rootItem&&!rootItem.default)items.push(['移除快捷入口','offpin',()=>removeRoot(p)]);
         menu(e,items)
     });
@@ -87,6 +88,7 @@ async function expand(p){
     const d=await rpc('tree',{path:p});treeCache.set(p,d.files);opened.add(p);
 }
 function drawPlaces(){
+    drawRecents();
     function places(id,arr,hint,icon){
         html(id,arr.map((p,i)=>'<button class="item" title="'+safe(p)+'" data-place="'+i+'">'+ic(icon)+'<span class="grow cut">'+safe(base(p))+'</span></button>').join('')||'<p class="dim small" style="padding:12px 2px">'+hint+'</p>');
         all('#'+id+' [data-place]').forEach(b=>{
@@ -98,19 +100,18 @@ function drawPlaces(){
     $('pinNumber').textContent=prefs.pins.length;
     $('pinFolder').classList.toggle('fav',prefs.pins.includes(current));
     places('pins',prefs.pins,'点击星标收藏常用路径','fav');
-    places('lastOpen',prefs.recent.slice(0,7),'打开过的文件会在这里显示','clock')
 }
 async function pin(path){if(!path)return;await save('pin',{path});drawPlaces();notice(prefs.pins.includes(path)?'已收藏':'已取消收藏')}
 async function removeRoot(p){
     modal('移除快捷入口','<p>只移除工作台入口和对应收藏，磁盘上的文件保持原样。</p><div class="box">'+safe(p)+'</div>'+ending('移除入口'));
-    onAccept(async()=>{await save('removeRoot',{path:p});closeModal();opened.delete(p);historyBack=[];historyNext=[];await visit(prefs.last,false)})
+    onAccept(async()=>{await save('removeRoot',{path:p});if(!roots.some(r=>under(previousFile,r.path)))previousFile='';if(!roots.some(r=>under(active,r.path)))active='';if(!roots.some(r=>under(partner,r.path)))partner='';paint();closeModal();opened.delete(p);historyBack=[];historyNext=[];await visit(prefs.last,false)})
 }
-action('addRoot',async()=>{let r=await rpc('addRoot');if(r){snapshot(r.snapshot);await visit(r.path)}});
+action('addRoot',async()=>{let r=await rpc('addRoot');if(r){snapshot(r.snapshot);choosePlace(0);await visit(r.path)}});
 function header(){
     let parts=breadParts(current);root=parts[0];
     $('folder').textContent=base(current);$('loc').textContent=current;$('loc').title=current;
-    html('crumb',parts.map((p,i)=>'<button data-trail="'+i+'"><span class="cut">'+safe(base(p))+'</span></button>').join(ic('next')));
-    wire('trail',i=>visit(parts[i]));$('up').disabled=parts.length<2;
+    html('crumb',parts.map((p,i)=>'<button title="'+safe(p)+'" data-trail="'+i+'"><span class="cut">'+safe(base(p))+'</span></button>').join(ic('next')));
+    $('crumb').scrollLeft=$('crumb').scrollWidth;wire('trail',i=>visit(parts[i]));$('up').disabled=parts.length<2;
     $('back').disabled=!historyBack.length;$('forward').disabled=!historyNext.length;
     $('pinFolder').classList.toggle('fav',prefs.pins.includes(current))
 }
@@ -146,43 +147,24 @@ async function shell(p,reveal=false){let v=await rpc(reveal?'explorer':'open',{p
 action('explore',()=>shell(current,true));
 async function copyPath(p){await rpc('copyPath',{path:p});notice('已复制路径')}
 async function openPlace(p){
-    const r=await rpc('classify',{path:p});if(r)await visit(p);else await shell(p)
+    const r=await rpc('classify',{path:p});show(0);
+    if(r){choosePlace(0);await visit(p);openLibrary();return}
+    await locate(p)
 }
 function openEntry(f){if(f.link){notice('链接请从资源管理器打开');return}return f.isDir?visit(f.path):shell(f.path)}
 function menuFor(e,f){
     const p=f.path;
     menu(e,[[f.isDir?'进入文件夹':'打开','go',()=>openEntry(f)],['在资源管理器中显示','folder',()=>shell(p,true)],['复制完整路径','copy',()=>copyPath(p)],['关联待办','check',()=>todoDlg({path:p,title:('处理 '+f.name).slice(0,300)})],[prefs.pins.includes(p)?'取消收藏':'收藏','fav',()=>pin(p)],...(!f.isDir?[['重命名文件','pencil',()=>nameDlg(f)]]:[])])
 }
-function actionBar(){
-    let f=sel;
-    html('selection',f?'<div class="row grow"><span class="cut small">'+safe(f.name)+'</span></div><button id="linkJob">'+ic('check')+'关联待办</button><button id="copyPath">'+ic('copy')+'复制路径</button><button id="openItem">'+ic('go')+'打开</button>':'<span class="dim small">共 '+display.length+' 项</span><span class="dim small">双击打开 · 右键更多操作</span>');
-    if(f){action('linkJob',()=>todoDlg({path:f.path,title:('处理 '+f.name).slice(0,300)}));action('copyPath',()=>copyPath(f.path));action('openItem',()=>openEntry(f))}
-}
+/* BOARD */
 function renderFiles(){
-    let recent=[...rows].sort((a,b)=>b.updated-a.updated).slice(0,3);
-    $('recTitle').textContent=$('q').value.trim()?'匹配结果 · 最近修改':'最近修改';
-    $('latestInfo').textContent=recent.length?($('recursive').checked&&$('q').value.trim()?'包含子目录':'当前目录'):'';
-    html('recent',recent.map((f,i)=>'<button data-recent="'+i+'" class="recent" style="--c:'+kindView[f.kind][1]+'" title="'+safe(f.path)+'"><div class="top">'+fileIcon(f)+ic('go')+'</div><b class="cut">'+safe(f.name)+'</b><small>'+f.kind+' · '+fmtDate(f.updated)+'</small></button>').join(''));
-    $('recent').style.display=recent.length?'grid':'none';$('recTitle').parentNode.style.display=recent.length?'flex':'none';
-    wire('recent',i=>openEntry(recent[i]));
-    let choices=kinds.filter((k,i)=>!i||i===category||i<=3||rows.some(f=>f.kind===k));
-    html('kinds',tab(choices,choices.indexOf(kinds[category]),'kind'));wire('kind',i=>{category=kinds.indexOf(choices[i]);sel=null;renderFiles()});
-    display=rows.filter(f=>category===0||f.kind===kinds[category]).sort((a,b)=>{
+    html('kinds',kinds.map(k=>'<option>'+k+'</option>').join(''));$('kinds').selectedIndex=category;
+    display=rows.filter(f=>(!f.isDir||f.link||$('q').value.trim()||!treeCache.has(current))&&(category===0||f.kind===kinds[category])).sort((a,b)=>{
         if(a.isDir!==b.isDir)return a.isDir?-1:1;
         let v=typeof a[sortBy]==='string'?a[sortBy].localeCompare(b[sortBy],'zh-CN',{numeric:true}):a[sortBy]-b[sortBy];
         return v*(reverse?-1:1)
     });
-    const fields=['name','kind','updated','size'];
-    html('filebox','<div class="file fh">'+['名称','类型','修改时间','大小'].map((x,i)=>'<button data-sort="'+i+'" class="'+(fields[i]===sortBy?'sort':'')+'">'+x+(fields[i]===sortBy?(reverse?' ↓':' ↑'):'')+'</button>').join('')+'</div>'+
-       (display.map((f,i)=>'<div class="file '+(sel?.path===f.path?'chosen':'')+'" data-file="'+i+'" title="'+safe(f.path)+'"><div class="row">'+fileIcon(f)+'<div class="grow"><span class="cut fname">'+safe(f.name)+'</span>'+($('recursive').checked&&$('q').value.trim()?'<small class="cut">'+safe(f.path)+'</small>':'')+'</div></div><small class="cut">'+(f.link?'链接':f.kind)+'</small><small>'+fmtDate(f.updated)+'</small><small class="cut">'+(f.isDir||f.link?'—':bytes(f.size))+'</small>'+btn('more'+i,'more','更多操作')+'</div>').join('')||empty(problem||(!rows.length&&!$('q').value?'文件夹为空，可以添加文件':'没有匹配的项目'))));
-    wire('sort',i=>{if(sortBy===fields[i])reverse=!reverse;else{sortBy=fields[i];reverse=i>=2}renderFiles()});
-    function select(b,i){sel=display[i];all('.file.chosen').forEach(x=>x.classList.remove('chosen'));b.classList.add('chosen');actionBar()}
-    all('[data-file]').forEach(b=>{
-        let i=+b.dataset.file,f=display[i];
-        b.onclick=()=>select(b,i);b.ondblclick=e=>{if(!e.target.closest('button'))openEntry(f)};
-        b.oncontextmenu=e=>{select(b,i);menuFor(e,f)};action('more'+i,b.oncontextmenu)
-    });
-    actionBar()
+    drawFiles()
 }
 function nameDlg(f=null){
     let path=current;
@@ -191,7 +173,7 @@ function nameDlg(f=null){
     $('editName').value=stem||'';$('editName').select();$('editName').focus();
     $('editName').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)$('accept').click()};
     onAccept(async()=>{let p=await rpc(f?'rename':'newDir',{path:f?f.path:path,name:$('editName').value});closeModal();
-       if(f){snapshot((await rpc('init')).snapshot);drawJobs()}
+       if(f){snapshot((await rpc('init')).snapshot);renamePreview(f.path,p);drawJobs()}
        $('q').value='';category=0;await query(true,p);document.querySelector('.file.chosen')?.scrollIntoView({block:'nearest'});notice(f?'已重命名':'文件夹已创建')})
 }
 action('mkdir',()=>nameDlg());
@@ -204,34 +186,210 @@ action('addFiles',async()=>{
 });
 const day=()=>{let t=new Date();return [t.getFullYear(),String(t.getMonth()+1).padStart(2,'0'),String(t.getDate()).padStart(2,'0')].join('-')};
 function drawJobs(){
-    const parts=prefs.todos.filter(t=>!t.done);$('jobCount').textContent=parts.length+' 待办';
+    $('pending').textContent=prefs.todos.filter(t=>!t.done).length;linkedJobs();
     let view=$('jobsView').selectedIndex;
+    const today=day(),labels=['已逾期','今天','待处理','已完成'];
+    const group=t=>t.done?3:!t.due||t.due>today?2:t.due===today?1:0;
     const data=prefs.todos.filter(t=>[true,!t.done,!t.done&&t.due&&t.due<=day(),t.done][view])
-        .sort((a,b)=>Number(a.done)-Number(b.done)||Number(b.important)-Number(a.important)||(a.due||'9999').localeCompare(b.due||'9999')||b.created-a.created);
-    html('joblist',data.map((t,i)=>'<div class="job '+(t.done?'done':'')+'"><input type="checkbox" aria-label="完成待办" data-done="'+i+'" '+(t.done?'checked':'')+'><button class="grow" data-edit="'+i+'">'+(t.important?'<span class="gold">★</span>':'')+'<b>'+safe(t.title)+'</b></button>'+(t.path?'<button title="打开关联文件" class="i" data-attach="'+i+'">'+ic('link')+'</button>':'')+(t.due?'<span class="chip '+(t.due<day()&&!t.done?'over':'')+'">'+(t.due===day()?'今天':safe(t.due.slice(5)))+'</span>':'')+'</div>').join('')||'<p class="small dim" style="padding:10px 0">这里还没有待办</p>');
+        .sort((a,b)=>group(a)-group(b)||Number(b.important)-Number(a.important)||(a.due||'9999').localeCompare(b.due||'9999')||b.created-a.created);
+    html('joblist',data.map((t,i)=>(i&&group(data[i-1])===group(t)?'':'<h3 class="jobGroup">'+labels[group(t)]+'</h3>')+'<div class="job '+(t.done?'done':'')+'"><input type="checkbox" aria-label="完成待办" data-done="'+i+'" '+(t.done?'checked':'')+'><button class="grow" data-edit="'+i+'">'+(t.important?'<span class="gold">★</span>':'')+'<b>'+safe(t.title)+'</b></button>'+(t.path?'<button title="打开关联文件" class="i" data-attach="'+i+'">'+ic('link')+'</button>':'')+(t.due?'<span class="chip '+(t.due<day()&&!t.done?'over':'')+'">'+(t.due===day()?'今天':safe(t.due.slice(5)))+'</span>':'')+'</div>').join('')||'<p class="small dim" style="padding:10px 0">这里还没有待办</p>');
     wire('done',async(i,b)=>{try{await save('todo',{...data[i],done:b.checked})}finally{drawJobs()}});
     wire('edit',i=>todoDlg(data[i]));wire('attach',i=>openPlace(data[i].path))
 }
 $('jobsView').onchange=drawJobs;
+function dueField(){
+    return `<div class="form" id="dueField">
+        <label for="due">截止日期<span>可选</span></label>
+        <div class="inp dueEntry">
+            <input id="due" placeholder="请选择截止日期" autocomplete="off" maxlength="16" aria-describedby="dueError" aria-keyshortcuts="ArrowDown">
+            <button id="dueToggle" aria-label="截止日期日历" title="选择日期（↓）" aria-controls="duePanel" aria-expanded="false">${ic('calendar')}</button>
+        </div>
+        <div id="dueError" class="danger" role="alert" hidden>请输入有效日期，例如 2026-12-21</div>
+        <div id="duePanel" hidden role="group" aria-label="日期选择">
+            <div class="month"><button id="duePrev" aria-label="上个月">${ic('prev')}</button>
+            <strong id="dueMonth" aria-live="polite"></strong><button id="dueNext" aria-label="下个月">${ic('next')}</button></div>
+            <div class="week">${[...'一二三四五六日'].map(s=>'<span>'+s+'</span>').join('')}</div>
+            <div id="dueDays"></div>
+            <div class="shortcuts"><button id="dueClear">清空</button><button id="dueToday">今天</button></div>
+        </div></div>`
+}
+
+function bindDue(initial){
+    const input=$('due'),panel=$('duePanel'),toggle=$('dueToggle'),days=$('dueDays');
+    // Keep civil dates as strings. UTC is used only for Gregorian calendar arithmetic.
+    const date=(y,m,d)=>{
+        const value=new Date(0);
+        value.setUTCFullYear(y,m-1,d);
+        return value
+    };
+    const parts=d=>[d.getUTCFullYear(),d.getUTCMonth()+1,d.getUTCDate()];
+    const iso=(y,m,d)=>[String(y).padStart(4,'0'),String(m).padStart(2,'0'),String(d).padStart(2,'0')].join('-');
+    function read(){
+        const raw=input.value.trim();
+        if(!raw)return '';
+        const normalized=raw.replace(/^(\d{4})年(\d{1,2})月(\d{1,2})日?$/,'$1-$2-$3');
+        const match=/^(\d{4})([-/.])(\d{1,2})\2(\d{1,2})$/.exec(normalized);
+        if(!match)return null;
+        const [y,,m,d]=match.slice(1).map(Number);
+        return y && iso(...parts(date(y,m,d)))===iso(y,m,d)?iso(y,m,d):null
+    }
+    function display(value){
+        input.setAttribute('aria-invalid',String(value===null));
+        $('dueError').hidden=value!==null;
+        if(value!==null)input.value=value?value.replace(/^(\d+)-0?(\d+)-0?(\d+)$/,'$1年$2月$3日'):''
+    }
+    let cursor;
+    function render(focus){
+        const [y,m,d]=parts(cursor),selected=read(),today=day();
+        $('dueMonth').textContent=y+'年'+m+'月';
+        $('duePrev').disabled=y===1&&m===1;
+        $('dueNext').disabled=y===9999&&m===12;
+        const offset=(date(y,m,1).getUTCDay()+6)%7;
+        days.replaceChildren();
+        const count=date(y,m+1,0).getUTCDate();
+        for(let n=1;n<=count;n++){
+            const value=iso(y,m,n),b=document.createElement('button');
+            b.textContent=n;
+            if(n===1)b.style.gridColumnStart=offset+1;
+            b.tabIndex=n===d?0:-1;
+            b.setAttribute('aria-label',y+'年'+m+'月'+n+'日');
+            b.setAttribute('aria-pressed',String(value===selected));
+            if(value===today)b.setAttribute('aria-current','date');
+            b.onclick=()=>choose(value);
+            days.append(b)
+        }
+        if(focus)days.children[d-1].focus()
+    }
+    function showPanel(open){
+        panel.hidden=!open;
+        toggle.setAttribute('aria-expanded',String(open));
+        if(open){
+            display(read());
+            cursor=date(...(read()||day()).split('-').map(Number));
+            render(true);
+            panel.scrollIntoView({block:'nearest'})
+        }else input.focus()
+    }
+    function choose(value){display(value);showPanel(false)}
+    function move(months,delta=0,focus=false){
+        const [y,m,d]=parts(cursor);
+        const next=date(y,m+months,Math.min(d,date(y,m+months+1,0).getUTCDate())+delta);
+        if(next.getUTCFullYear()<1||next.getUTCFullYear()>9999)return;
+        cursor=next;
+        render(focus)
+    }
+    display(initial);
+    input.onblur=()=>display(read());
+    input.oninput=()=>{
+        $('dueError').hidden=true;
+        input.removeAttribute('aria-invalid');
+        if(!panel.hidden)render(false)
+    };
+    action('dueToggle',()=>showPanel(panel.hidden));
+    action('duePrev',()=>move(-1));
+    action('dueNext',()=>move(1));
+    action('dueToday',()=>choose(day()));
+    action('dueClear',()=>choose(''));
+    $('dueField').onkeydown=e=>{
+        if(e.isComposing)return;
+        const steps={ArrowLeft:-1,ArrowRight:1,ArrowUp:-7,ArrowDown:7};
+        if(e.key==='Escape'&&!panel.hidden)showPanel(false);
+        else if(e.target===input&&e.key==='ArrowDown')showPanel(true);
+        else if(e.target===input&&e.key==='Enter'){
+            const value=read();
+            display(value);
+            if(value!==null)showPanel(false)
+        }else if(days.contains(e.target)&&Object.hasOwn(steps,e.key))move(0,steps[e.key],true);
+        else if(days.contains(e.target)&&['PageUp','PageDown'].includes(e.key))move(e.key==='PageUp'?-1:1,0,true);
+        else return;
+        e.preventDefault();e.stopPropagation()
+    };
+    return ()=>{const value=read();if(value===null){display(value);input.focus()}return value}
+}
 function todoDlg(t={}){
-    modal(t.id?'编辑待办':'新建待办','<label class="form">事项<textarea rows="3" class="inp" id="todoTitle" maxlength="300"></textarea></label><label class="form">截止日期（可选）<input class="inp" type="date" id="due"></label><label class="row"><input type="checkbox" id="high">标为重要</label>'+(t.path?'<div class="box"><span class="grow">'+safe(t.path)+'</span><button id="detach" class="i" title="解除关联">'+ic('close')+'</button></div>':'')+(t.source?'<p class="small">来自协作通知，仅在本机保存。</p>':'')+ending('保存',t.id?'<button class="danger" id="delete">删除待办</button><div class="grow"></div>':''));
-    $('todoTitle').value=t.title||'';$('todoTitle').focus();$('due').value=t.due||'';$('high').checked=!!t.important;
+    modal(t.id?'编辑待办':'新建待办','<label class="form">事项<textarea rows="3" class="inp" id="todoTitle" maxlength="300"></textarea></label>'+dueField()+'<label class="row"><input type="checkbox" id="high">标为重要</label>'+(t.path?'<div class="box"><span class="grow">'+safe(t.path)+'</span><button id="detach" class="i" title="解除关联">'+ic('close')+'</button></div>':'')+(t.source?'<p class="small">来自协作通知，仅在本机保存。</p>':'')+ending('保存',t.id?'<button class="danger" id="delete">删除待办</button><div class="grow"></div>':''));
+    $('todoTitle').value=t.title||'';$('todoTitle').focus();const readDue=bindDue(t.due||'');$('high').checked=!!t.important;
     let path=t.path||'';
     if(t.path)action('detach',()=>{path='';$('detach').parentNode.remove()});
     if(t.id)action('delete',()=>{modal('删除个人待办','<p>'+safe(t.title)+'</p><p class="dim small">不会删除关联文件，也不会修改 Orca 事项。</p>'+ending('确认删除'));onAccept(async()=>{await save('deleteTodo',{id:t.id});closeModal();drawJobs()})});
-    onAccept(async()=>{await save('todo',{...t,path,title:$('todoTitle').value,due:$('due').value,important:$('high').checked});closeModal();$('jobsView').selectedIndex=0;drawJobs();notice('待办已保存')})
+    onAccept(async()=>{const due=readDue();if(due===null)return;await save('todo',{...t,path,title:$('todoTitle').value,due,important:$('high').checked});closeModal();$('jobsView').selectedIndex=0;drawJobs();notice('待办已保存')})
 }
 action('jobNew',()=>todoDlg());
 async function quickSave(){let v=$('quick').value.trim();if(!v||$('quickSave').disabled)return;$('quickSave').disabled=true;try{await save('todo',{title:v});if($('quick').value.trim()===v)$('quick').value='';$('jobsView').selectedIndex=0;drawJobs();$('joblist').scrollTop=0}finally{$('quickSave').disabled=false}}
 action('quickSave',quickSave);$('quick').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)quickSave()};
 let feed={items:[],errors:[],time:0},syncing=false,box=0,channel=0,selectedMail='';
-const boxes=[['收件箱','inbox'],['未读','unread'],['待处理','flag'],['进行中','pulse'],['即将进行','clock'],['等待中','pause'],['新回复','bell'],['已完成','check']];
-const channels=[['全部来源','grid'],['Orca','flow'],['Codex','code']];
+const boxes=[['全部','inbox'],['未读','unread'],['待处理','flag'],['进行中','pulse'],['即将进行','clock'],['等待中','pause'],['新回复','bell'],['已完成','check']];
+let channels=[['全部来源']];
+const drafts=new Map(),sendingTo=new Set(),sentNotes=new Map();
+function agentType(n){return !n.who||n.who==='Orca'?'未知':n.who}
+function threadKey(n){return n.session||n.chat||n.id}
+function taskLabel(n){return n.title?.replace(/^#\d+\s+/,'').trim()||''}
+function threadView(n){
+    const title=taskLabel(n),key=threadKey(n);
+    // Only group explicit project prefixes visually. Never use labels for routing.
+    const category=title.match(/^([^｜|]{2,40})[｜|]/)?.[1]?.trim();
+    const related=category?feed.items.filter(m=>taskLabel(m).split(/[｜|]/)[0].trim()===category&&taskLabel(m)!==title&&threadKey(m)!==key):[];
+    const others=[...new Map(related.map(m=>[threadKey(m),m])).values()];
+    const relatedView=others.length?`<details><summary>同项目 · ${safe(category)} · ${others.length} 个相关线程</summary>${others.map(m=>`<button class="thread" data-thread="${feed.items.indexOf(m)}">${safe(m.bot)} · ${safe(m.title)} · ${safe(threadKey(m).slice(0,8))}</button>`).join('')}</details>`:'';
+    const group=feed.items.filter(m=>threadKey(m)===key||(title&&taskLabel(m)===title)).sort((a,b)=>a.time-b.time);
+    const threads=new Map(group.map(m=>[threadKey(m),m]));
+    const links=[...threads.values()].map(m=>`<button class="thread ${threadKey(m)===key?'on':''}" data-thread="${feed.items.indexOf(m)}">${safe(m.bot)} · ${safe(agentType(m))} · ${safe(threadKey(m).slice(0,8))}　${safe(m.title)}</button>`);
+    const entries=group.filter(m=>threadKey(m)===key).map(m=>`<div class="entry ${m===n?'current':''}"><div class="byline">${safe(fmtDate(m.time))} · ${safe(m.status)} · ${safe(m.title)}</div><div class="body">${safe(m.body||'仅提供状态')}</div></div>`);
+    return relatedView+(links.length>1?`<details open><summary>同名任务 · ${links.length} 个独立线程</summary>${links.join('')}</details>`:'')+entries.join('')+
+        (n.session?'<details id="mailHistory"><summary>查看原会话最近对话</summary><div id="messages"></div></details>':'');
+}
+function composer(n,linked){
+    const taskLabel=linked?'查看关联待办':'转为待办';
+    const tools=`<button class="i" id="toJob" title="${taskLabel}" aria-label="${taskLabel}">${ic(linked?'check':'taskAdd')}</button>
+        ${n.chat?'<button class="i" id="openChat" title="在 Orca 中打开" aria-label="在 Orca 中打开">'+ic('external')+'</button>':''}`;
+    if(!n.session)return `<div class="compose"><div class="row replyTools">
+        <small class="grow">无法核实原会话或此来源不支持回复，发送已停用。</small>${tools}</div></div>`;
+    return `<div class="compose"><div class="byline">回复至 ${safe(n.bot)} · ${safe(agentType(n))} · ${safe(n.session)}</div>
+        <div class="replyBox">
+            <textarea id="reply" rows="3" maxlength="4000" aria-label="回复内容" placeholder="输入回复，点击发送后确认目标"></textarea>
+            <div class="row replyTools">${tools}<button class="primary" id="send">发送</button></div>
+        </div>
+        <small id="receipt" role="status">${safe(sentNotes.get(n.session)||'草稿仅在当前窗口保留')}</small></div>`;
+}
+function bindThread(n){
+    wire('thread',i=>{
+        const m=feed.items[i];
+        box=channel=0;$('mailQuery').value='';selectedMail=m.id;drawFeed();($('conversation')||$('reader')).scrollTop=0;
+    });
+    if(!n.session)return;
+    const sid=n.session,id=n.id,field=$('reply'),send=$('send'),messages=$('messages');
+    $('mailHistory').ontoggle=async e=>{
+        if(!e.target.open||messages.textContent)return;
+        messages.textContent='读取中…';
+        try{
+            const list=await rpc('history',{id,sid});
+            messages.innerHTML=list.map(m=>`<div class="entry"><small>${safe(m.role==='user'?'提问':n.bot)}</small><div class="body">${safe(m.text)}</div></div>`).join('')||'没有可显示的消息';
+        }catch(err){messages.textContent=err.message}
+    };
+    field.value=drafts.get(sid)||'';
+    function update(){field.disabled=sendingTo.has(sid);send.disabled=field.disabled||!field.value.trim()}
+    field.oninput=()=>{drafts.set(sid,field.value);update()};update();
+    send.onclick=async()=>{
+        const text=field.value.trim();
+        if(!text||sendingTo.has(sid))return;
+        sendingTo.add(sid);update();
+        try{
+            if(await rpc('send',{id,sid,text})){
+                drafts.delete(sid);sentNotes.set(sid,'Orca 已接收 · 等待回复');
+            }
+        }catch(err){sentNotes.set(sid,err.message);notice(err.message)}
+        finally{
+            sendingTo.delete(sid);
+            const current=feed.items.find(m=>m.id===selectedMail);
+            if(current?.session===sid)readMail(current);
+        }
+    };
+}
 function getMailView(){
     const q=$('mailQuery').value.trim().toLowerCase(), seen=new Set(prefs.seen);
-    const bySource=(n,i)=>!i||n.who===channels[i][0];
+    const bySource=(n,i)=>!i||agentType(n)===channels[i][0];
     const byState=(n,i)=>!i||(i===1?!seen.has(n.id):n.status===boxes[i][0]);
-    const matches=feed.items.filter(n=>!q||[n.title,n.body,n.bot,n.who].some(v=>v?.toLowerCase().includes(q)));
+    const matches=feed.items.filter(n=>!q||[n.title,n.body,n.bot,agentType(n)].some(v=>v?.toLowerCase().includes(q)));
     const scoped=matches.filter(n=>bySource(n,channel));
     const filtered=matches.filter(n=>byState(n,box));
     const rows=scoped.filter(n=>byState(n,box)).sort((a,b)=>b.time-a.time);
@@ -239,7 +397,7 @@ function getMailView(){
         sources:channels.map((_,i)=>filtered.filter(n=>bySource(n,i)).length)};
 }
 function mailOrigin(n){
-    return badge(n.who==='Orca'?'flow':'code',n.who==='Orca'?'#b29aff':'#62d6bc')+'<b>'+safe(n.who)+'</b>';
+    return '<b class="cut">'+safe(n.bot||'未标明角色')+'</b><span class="dim">'+safe(agentType(n))+'</span>';
 }
 function stateLabel(n){
     const flag=({'待处理':'gold','进行中':'p','已完成':'green','新回复':'green'})[n.status]||'dim';
@@ -252,14 +410,14 @@ function readMail(n){
     }
     const read=prefs.seen.includes(n.id),linked=prefs.todos.find(t=>t.source===n.id&&!t.done);
     const title=n.title||'无标题消息';
-    html('reader',`<div class="sender row">${mailOrigin(n)}${stateLabel(n)}<span class="grow"></span>
+    html('reader',`<div id="conversation"><div class="sender row">${mailOrigin(n)}${stateLabel(n)}<span class="grow"></span>
         <button id="read" class="soft">${ic('unread')}${read?'设为未读':'标为已读'}</button></div>
         <h1>${safe(title)}</h1>
-        <div class="byline">${safe(n.bot||(n.who==='Orca'?prefs.bot:'Orca 中的 Codex'))} · ${n.time?safe(new Date(n.time).toLocaleString('zh-CN',{hour12:false})):'暂无时间'}</div>
-        <div class="body">${safe(n.body||'该来源只提供了当前任务状态。')}</div>
-        <div class="actions"><button class="primary" id="toJob">${ic(linked?'check':'plus')}${linked?'查看关联待办':'转为待办'}</button>
-        ${n.chat?'<button class="soft" id="openChat">在 Orca 中打开'+ic('go')+'</button>':''}</div>
-        <small>已读和待办只保存在本机，不会回复或关闭原任务。</small>`);
+        ${threadView(n)}</div>
+        ${n.session?'<div class="split horizontal" id="replySplit"></div>':''}
+        ${composer(n,linked)}`);
+    if(n.session)bindSplit('replySplit','reader',()=>document.querySelector('#reader .compose'),'对话与回复',true,true);
+    bindThread(n);
     if(n.chat)action('openChat',()=>rpc('chat',{id:n.id}));
     action('read',async e=>{
         const btn=e.currentTarget;btn.disabled=true;
@@ -268,19 +426,45 @@ function readMail(n){
     });
     action('toJob',()=>todoDlg(linked||{title:title.slice(0,300),important:n.status==='待处理',source:n.id}));
 }
+function filterPopup(open){
+    $('filterPopup').hidden=!open;
+    $('filterMail').setAttribute('aria-expanded',String(open));
+}
+action('filterMail',()=>filterPopup($('filterPopup').hidden));
+action('finishFilters',()=>filterPopup(false));
+action('clearFilters',()=>{box=channel=0;drawFeed(true)});
+document.addEventListener('pointerdown',e=>{
+    if(!$('filterPopup').hidden&&!e.target.closest('#filterPopup,#filterMail'))filterPopup(false)
+});
 function drawFeed(reset=false){
+    if($('replySplit')?.classList.contains('drag')){
+        $('replySplit').addEventListener('lostpointercapture',()=>drawFeed(reset),{once:true});
+        return
+    }
+    const previousType=channels[channel]?.[0];
+    channels=[['全部来源'],...[...new Set(feed.items.map(agentType))].map(t=>[t])];
+    channel=Math.max(0,channels.findIndex(([t])=>t===previousType));
     const {seen,rows,counts,sources}=getMailView();
     const unread=feed.items.reduce((n,m)=>n+Number(!seen.has(m.id)),0);
     $('inboxCount').textContent=unread>99?'99+':String(unread);
     $('inboxCount').hidden=!unread;
     $('p3').title='AI 协同 · '+unread+' 条未读';
     const rail=(id,items,selected,amounts,choose)=>{
-        html(id,items.map(([label,icon],i)=>`<button class="item ${i===selected?'on':''}" data-${id}="${i}" aria-pressed="${i===selected}">${ic(icon)}${label}<b>${amounts[i]}</b></button>`).join(''));
+        html(id,items.map(([label,icon],i)=>`<button class="filter ${i===selected?'on':''}" data-${id}="${i}" aria-pressed="${i===selected}">${safe(label)}<b>${amounts[i]}</b></button>`).join(''));
         wire(id,i=>{choose(i);drawFeed(true)});
     };
-    rail('boxes',boxes,box,counts,i=>box=i);
-    rail('channels',channels,channel,sources,i=>channel=i);
-    $('listTitle').textContent=boxes[box][0]+(channel?' · '+channels[channel][0]:'');
+    rail('boxes',boxes.slice(0,3),box,counts,i=>box=i);
+    const options=(items,amounts,start)=>items.slice(start).map(([label],i)=>'<option value="'+(i+start)+'">'+safe(label)+' · '+amounts[i+start]+'</option>').join('');
+    html('channels',options(channels,sources,0));$('channels').value=channel;
+    $('channels').onchange=e=>{channel=Number(e.target.value);drawFeed(true)};
+    html('moreStates',options(boxes,counts,0));
+    $('moreStates').value=box;
+    $('moreStates').classList.toggle('on',box>=3);
+    $('moreStates').onchange=e=>{box=Number(e.target.value);drawFeed(true)};
+    $('appliedFilters').hidden=box<3&&!channel;
+    html('appliedFilters',[[box>=3?boxes[box][0]:'',0],[channel?channels[channel][0]:'',1]].map(([v,i])=>v?'<button data-removefilter="'+i+'" title="清除 '+safe(v)+'"><span class="cut">'+safe(v)+'</span>'+ic('close')+'</button>':'').join(''));
+    wire('removefilter',i=>{if(i)channel=0;else box=0;drawFeed(true)});
+    $('filterMail').classList.toggle('on',!$('appliedFilters').hidden);
     $('feedTotal').textContent=rows.length+' 条';
     $('feedError').hidden=!feed.errors.length;
     if(feed.errors.length){
@@ -293,35 +477,45 @@ function drawFeed(reset=false){
     selectedMail=selection?.id||'';
     html('mail',rows.map((n,i)=>`<button class="letter ${n.id===selectedMail?'active':''} ${seen.has(n.id)?'read':''}" data-msg="${i}" aria-current="${n.id===selectedMail}">
       <div class="row">${mailOrigin(n)}${stateLabel(n)}<span class="grow"></span><small>${fmtDate(n.time,false)}</small>${seen.has(n.id)?'':'<span class="dot"></span>'}</div>
-      <div class="subject cut">${safe(n.title)}</div><span class="snippet">${safe(n.body?.slice(0,170)||'')}</span></button>`).join('')||
+      <div class="subject cut">${safe(n.body||n.title)}</div><span class="snippet">${safe(n.body?n.title:'')}</span></button>`).join('')||
       empty(syncing?'正在读取消息…':feed.items.length?'没有匹配的消息':feed.time?'暂无消息':'点击刷新读取消息','inbox'));
     $('mail').scrollTop=keep;
     wire('msg',(i,b)=>{
+        if(app.classList.contains('slim'))$('mailarea').classList.add('reading');
         selectedMail=rows[i].id;
         all('[data-msg]').forEach(el=>{el.classList.toggle('active',el===b);el.setAttribute('aria-current',el===b)});
-        readMail(rows[i]);$('reader').scrollTop=0;
+        readMail(rows[i]);($('conversation')||$('reader')).scrollTop=0;
     });
-    const oldScroll=reset||previous!==selectedMail?0:$('reader').scrollTop;
+    const oldScroll=reset||previous!==selectedMail?0:($('conversation')||$('reader')).scrollTop;
     readMail(selection);
-    $('reader').scrollTop=oldScroll;
-    $('syncstamp').textContent=syncing?'正在刷新…':(feed.time?fmtDate(feed.time)+' · ':'')+(prefs.sync?'每 2 分钟刷新':'手动刷新');
+    ($('conversation')||$('reader')).scrollTop=oldScroll;
+    $('refreshMail').title='刷新 (F5) · '+(syncing?'正在刷新…':(feed.time?fmtDate(feed.time)+' · ':'')+(prefs.sync?'每 2 分钟刷新':'手动刷新'));
 }
 async function sync(manual=false){
     if(syncing||testMode||(!manual&&(!prefs.sync||document.hidden||![0,3].includes(page))))return;
-    syncing=true;$('refreshMail').disabled=true;$('syncstamp').textContent='正在刷新…';
-    const bot=prefs.bot;
-    try{const result=await rpc('sync');if(prefs.bot===bot)feed=result}
-    catch(e){if(prefs.bot===bot)feed.errors=[e.message]}
-    finally{syncing=false;$('refreshMail').disabled=false;drawFeed();if(prefs.bot!==bot&&prefs.sync)sync()}
+    syncing=true;$('refreshMail').disabled=true;$('refreshMail').title='正在刷新…';
+    try{
+        const result=await rpc('sync');
+        const current=feed.items.find(m=>m.id===selectedMail);
+        if(current?.session&&!result.items.some(m=>m.id===selectedMail)){
+            selectedMail=result.items.find(m=>m.session===current.session)?.id||'';
+        }
+        feed=result;
+    }
+    catch(e){feed.errors=[e.message]}
+    finally{syncing=false;$('refreshMail').disabled=false;drawFeed()}
 }
 action('refreshMail',()=>sync(true));
 $('mailQuery').oninput=()=>drawFeed(true);
-const defaultLook={theme:'dark',accent:'violet',zoom:100,compactRows:false};
+function normalizeTheme(value){return value==='dark'||value==='light'?value:'system'}
+const defaultLook={theme:'system',accent:'violet',zoom:100,compactRows:false};
 const accents={violet:['紫藤','#bba7ff','#6643c4'],blue:['湖蓝','#85bcff','#1f63c4'],jade:['松绿','#6fdac3','#087460'],amber:['琥珀','#f7ba76','#98500d'],rose:['玫瑰','#fb9db5','#b22b56']};
 const osDark=matchMedia('(prefers-color-scheme:dark)');
 let draft=null;
 function applyLook(choice){
-    const dark=choice.theme==='system'?osDark.matches:choice.theme!=='light';
+    const theme=normalizeTheme(choice.theme);
+    const dark=theme==='system'?osDark.matches:theme==='dark';
+    app.style.colorScheme=dark?'dark':'light';
     if(app.dataset.tone!==(dark?'dark':'light'))rpc('titlebar',{dark}).catch(()=>{});
     const [,night,dayColor]=accents[choice.accent]||accents.violet;
     app.dataset.tone=dark?'dark':'light';
@@ -331,7 +525,7 @@ function applyLook(choice){
     fit();
     if(draft){
         all('[data-theme]').forEach(b=>{
-            const on=b.dataset.theme===choice.theme;
+            const on=b.dataset.theme===theme;
             b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)
         });
         all('[data-accent]').forEach(b=>{
@@ -366,37 +560,23 @@ function settings(section=0){
       <label class="option"><b>启动时打开</b><select id="startPage" class="inp">
         <option value="desk">工作台</option><option value="inbox">AI 协同</option></select></label>
       <div class="option"><div><b>本地数据目录</b><small class="mono">${safe(dataDir)}</small></div><button class="soft" id="dataDir">打开目录</button></div>
-      <div class="option"><div><b>Nexus Studio</b><small>Windows x64 · 版本 1.2.0</small></div><small>设置仅保存在本机</small></div>
+      <div class="option"><div><b>Nexus Studio</b><small>Windows x64 · 版本 1.3.0</small></div><small>设置仅保存在本机</small></div>
     </div>
     <div data-panel="2">
-      <label class="option"><div><b>Orca 通知来源</b><small id="botStatus">正在读取机器人列表…</small></div>
-        <select class="inp" id="bot"><option>${safe(prefs.bot)}</option></select></label>
+      <p class="small">通过本机 Orca 汇集全部可访问角色和工作区会话，按实际智能体筛选。仅能向已核实的原聊天发送。</p>
       <label class="option"><div><b>自动刷新</b><small>工作台或 AI 协同在前台时，每两分钟刷新一次</small></div><input id="auto" type="checkbox"></label>
-      <p class="small">收件箱显示所选机器人的事项、最近回复和 Orca 管理的 Codex 会话。关闭自动刷新后，仍可手动刷新。</p>
+
     </div></div>`+ending('保存设置','<button id="restoreLook">恢复默认外观</button>'));
     const dialog=$('dialog');
     dialog.classList.add('config');
-    draft={...defaultLook,theme:prefs.theme||'dark',accent:prefs.accent||'violet',zoom:prefs.zoom||100,compactRows:!!prefs.compactRows};
+    draft={...defaultLook,theme:normalizeTheme(prefs.theme),accent:prefs.accent||'violet',zoom:prefs.zoom||100,compactRows:!!prefs.compactRows};
     $('startPage').value=prefs.startInbox?'inbox':'desk';
     $('auto').checked=prefs.sync;
-    const bot=$('bot');
-    let loaded=false;
-    async function loadBots(){
-        if(loaded)return;
-        loaded=true;
-        try{
-            const bots=await rpc('bots');
-            if(!bot.isConnected)return;
-            html('bot',[...new Set([prefs.bot,...bots])].map(s=>'<option>'+safe(s)+'</option>').join(''));
-            $('botStatus').textContent='本机已连接 · '+bots.length+' 个机器人';
-        }catch(e){if(bot.isConnected)$('botStatus').textContent=e.message}
-    }
     function switchTab(i){
         all('[data-config]').forEach(b=>b.classList.toggle('on',+b.dataset.config===i));
         all('[data-panel]').forEach(el=>el.hidden=+el.dataset.panel!==i);
         $('restoreLook').hidden=i!==0;
         document.querySelector('.configBody').scrollTop=0;
-        if(i===2)loadBots();
     }
     wire('config',switchTab);
     switchTab(section);
@@ -408,23 +588,28 @@ function settings(section=0){
     action('dataDir',()=>rpc('dataDir'));
     applyLook(draft);
     onAccept(async()=>{
-        const changed=prefs.bot!==bot.value;
         const next={theme:draft.theme,accent:draft.accent,compactRows:draft.compactRows,zoom:draft.zoom,
-            bot:bot.value,sync:$('auto').checked,startInbox:$('startPage').value==='inbox'};
+            bot:prefs.bot||"全部",sync:$('auto').checked,startInbox:$('startPage').value==='inbox'};
         await save('settings',next);
         closeModal();
-        if(changed){feed={items:[],errors:[],time:0};box=channel=0;$('mailQuery').value=''}
-        drawFeed(changed);
-        if(prefs.sync&&(changed||Date.now()-feed.time>120000))sync();
+        drawFeed();
+        if(prefs.sync&&Date.now()-feed.time>120000)sync();
         notice('设置已保存');
     });
 }
 action('settings',()=>settings());
+action('mailBack',()=>$('mailarea').classList.remove('reading'));
 action('botSettings',()=>settings(2));
-action('help',()=>modal('Nexus Studio · v1.2.0','<p>工作台管理文件和个人待办。双击打开内容，右键可收藏、复制路径或关联待办。添加文件会复制原件，重名时自动编号。</p><p>AI 协同提供独立的收件箱。可按状态和来源筛选，打开消息后标记已读或转为个人待办。</p><p>按 Ctrl + , 打开设置，调整外观、默认启动页和通知来源。</p><p>场景工具箱可体验资产体检、批量处理、场景巡检、氛围管理和漫游辅助。关系图谱、场景工具箱与性能分析使用示例数据，退出后重置，不写入 UE 工程。</p>'));
+action('help',()=>modal('Nexus Studio · v1.3.0','<p>工作台单击预览，使用属性栏外部打开。我的待办位于工作文件下方，点击标题可折叠。右键可收藏、复制路径或关联待办。添加文件会复制原件，重名时自动编号。</p><p>AI 协同提供独立的收件箱。可按状态和来源筛选，打开消息后标记已读或转为个人待办。</p><p>按 Ctrl + , 打开设置，调整外观、默认启动页和通知来源。</p><p>场景工具箱可体验资产体检、批量处理、场景巡检、氛围管理和漫游辅助。关系图谱、场景工具箱与性能分析使用示例数据，退出后重置，不写入 UE 工程。</p>'));
 async function show(i){
-    page=i;hideMenu();
+    const jobs=i===5;
+    if(jobs)i=0;
+    page=i;hideMenu();filterPopup(false);
+    if(jobs){openLibrary();toggleTasks(true)}
+    $('mailarea').classList.remove('reading');
     const demo=i!==0&&i!==3;
+    if(i!==0){endFocus();all('#stage video,#stage audio').forEach(x=>x.pause())}
+    fit();
     app.classList.toggle('inDemo',demo);
     $('desk').hidden=i!==0;
     $('mailarea').hidden=i!==3;
@@ -445,25 +630,26 @@ async function show(i){
 for(const button of all('header nav button'))action(button.id,()=>show(Number(button.id.slice(1))));
 function fit(){
     const w=innerWidth||1440,h=innerHeight||900,ratio=(draft?.zoom||prefs?.zoom||100)/100;
-    const z=Math.min(ratio*Math.min(1,w/1180),w/980,h/498);
+    const z=(page===0||page===3)&&w<980?Math.min(ratio,w/355,h/400):Math.min(ratio*Math.min(1,w/1180),w/980,h/498);
     app.style.zoom=z;app.style.width=w/z+'px';app.style.height=h/z+'px';
     app.classList.toggle('compact',w/z<1390);app.classList.toggle('narrow',w/z<1160);
+    boardLayout(w/z);
     if($('scaleHint'))$('scaleHint').textContent=z+.001<ratio*Math.min(1,w/1180)?'已按当前窗口大小限制缩放':'相对于窗口自适应大小';
 }
 document.addEventListener('keydown',e=>{
-    if(e.key==='Escape'){closeModal();hideMenu();return}
+    if(e.key==='Escape'){if($('pop').style.display!=='flex'){filterPopup(false);endFocus();hideDrawer();$('mailarea').classList.remove('reading')}closeModal();hideMenu();return}
     if($('pop').style.display==='flex')return;
     if(e.ctrlKey&&e.key===','){e.preventDefault();settings();return}
     if(page===2&&e.ctrlKey&&e.key.toLowerCase()==='f'&&$('assetQuery')?.offsetWidth){
         e.preventDefault();$('assetQuery').focus();$('assetQuery').select();return
     }
     if(page===3){
-        if(e.ctrlKey&&e.key.toLowerCase()==='f'){e.preventDefault();$('mailQuery').focus();$('mailQuery').select()}
+        if(e.ctrlKey&&e.key.toLowerCase()==='f'){e.preventDefault();$('mailarea').classList.remove('reading');$('mailQuery').focus();$('mailQuery').select()}
         if(e.key==='F5'){e.preventDefault();sync(true)}
         return
     }
     if(page!==0)return;
-    if(e.ctrlKey&&e.key.toLowerCase()==='f'){e.preventDefault();$('q').focus();$('q').select()}
+    if(e.ctrlKey&&e.key.toLowerCase()==='f'){e.preventDefault();openLibrary();$('q').focus();$('q').select()}
     if(e.key==='F5'){e.preventDefault();$('refresh').click()}
     if(e.target.matches('input,textarea,select,button'))return;
     if(e.key==='Enter'&&sel)openEntry(sel);
@@ -472,8 +658,12 @@ document.addEventListener('keydown',e=>{
     if(e.altKey&&e.key==='ArrowRight')$('forward').click()
 });
 async function boot(){
-    fit();let r=await rpc('init');testMode=r.test;snapshot(r.snapshot);applyLook(prefs);drawJobs();drawFeed();show(prefs.startInbox?3:0);
-    await visit(prefs.last,false);ready=true;
+    fit();let r=await rpc('init');testMode=r.test;snapshot(r.snapshot);restoreProportions(prefs.ratios);applyLook(prefs);drawJobs();drawFeed();show(!r.samples&&prefs.startInbox?3:0);
+    await visit(r.samples||prefs.last,false);paint();ready=true;
+    if(r.samples){
+        const initial=rows.find(f=>f.name==='sample.ai');
+        if(initial)preview(initial.path)
+    }
     if(r.snapshot.warning)modal('本地数据恢复','<p>'+safe(r.snapshot.warning)+'</p>');
     for(let pl of roots)if(pl.default&&pl.available&&!treeCache.has(pl.path)){await expand(pl.path).catch(()=>{});drawTree()}
     if(!testMode){
