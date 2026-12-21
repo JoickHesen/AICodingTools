@@ -366,7 +366,7 @@ function settings(section=0){
       <label class="option"><b>启动时打开</b><select id="startPage" class="inp">
         <option value="desk">工作台</option><option value="inbox">AI 协同</option></select></label>
       <div class="option"><div><b>本地数据目录</b><small class="mono">${safe(dataDir)}</small></div><button class="soft" id="dataDir">打开目录</button></div>
-      <div class="option"><div><b>Nexus Studio</b><small>Windows x64 · 版本 1.1.0</small></div><small>设置仅保存在本机</small></div>
+      <div class="option"><div><b>Nexus Studio</b><small>Windows x64 · 版本 1.1.1</small></div><small>设置仅保存在本机</small></div>
     </div>
     <div data-panel="2">
       <label class="option"><div><b>Orca 通知来源</b><small id="botStatus">正在读取机器人列表…</small></div>
@@ -421,7 +421,7 @@ function settings(section=0){
 }
 action('settings',()=>settings());
 action('botSettings',()=>settings(2));
-action('help',()=>modal('Nexus Studio · v1.1.0','<p>工作台管理文件和个人待办。双击打开内容，右键可收藏、复制路径或关联待办。添加文件会复制原件，重名时自动编号。</p><p>AI 协同提供独立的收件箱。可按状态和来源筛选，打开消息后标记已读或转为个人待办。</p><p>按 Ctrl + , 打开设置，调整外观、默认启动页和通知来源。关系图谱和灯光与后期使用独立演示数据。</p>'));
+action('help',()=>modal('Nexus Studio · v1.1.1','<p>工作台管理文件和个人待办。双击打开内容，右键可收藏、复制路径或关联待办。添加文件会复制原件，重名时自动编号。</p><p>AI 协同提供独立的收件箱。可按状态和来源筛选，打开消息后标记已读或转为个人待办。</p><p>按 Ctrl + , 打开设置，调整外观、默认启动页和通知来源。关系图谱和灯光与后期使用独立演示数据。</p>'));
 async function show(i){
     page=i;app.classList.toggle('inDemo',i===1||i===2);hideMenu();
     $('desk').hidden=i!==0;

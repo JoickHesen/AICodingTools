@@ -44,9 +44,10 @@ internal sealed partial class MainWindow {
             Ok(Text=="Nexus Studio" && Application.ProductName==Text &&
                await Eval("document.title==='Nexus Studio' && document.querySelector('.brand').textContent.trim()==='Nexus Studio'")=="true",
                "Nexus Studio title and header");
+            Ok(Icon!=null && await Eval("document.querySelector('.brand svg').viewBox.baseVal.width===96 && document.querySelectorAll('.brand linearGradient').length===3 && document.querySelectorAll('.brand path').length===3")=="true","window and header icon loaded");
             Ok(Resource("Graph").Contains("Nexus Studio") && Resource("Lighting").Contains("Nexus Studio"),"demo titles");
             await Eval("$('help').click()");
-            Ok(await Eval("document.body.innerText.includes('Nexus Studio · v1.1.0')")=="true","help name and version");
+            Ok(await Eval("document.body.innerText.includes('Nexus Studio · v1.1.1')")=="true","help name and version");
             await Eval("closeModal()");
             await Eval("document.querySelector('#quick').value='检查主展厅灯光';document.querySelector('#quickSave').click()");
             await WaitFor("prefs.todos.length===1");
