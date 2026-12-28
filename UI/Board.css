@@ -1,3 +1,7 @@
+#app #dirs .treeFile{min-height:30px;padding-block:4px;color:var(--sub)}
+#app #dirs .treeFile>.ico{color:var(--kind);width:16px;height:16px;flex:none}
+#app #dirs .treeFile.selected{background:var(--tint);color:var(--white);box-shadow:inset 3px 0 var(--p)}
+#app .dropTarget{outline:2px solid var(--p);outline-offset:-2px;background:var(--tint)!important}
 #app header nav{gap:clamp(4px,1vw,20px);min-width:0;overflow-x:auto;scrollbar-width:none}
 #app header nav button{flex:none}
 #app header .brand{width:auto;margin-right:1vw}
@@ -30,7 +34,10 @@
 #app #filesRail .tiles .file{display:block;position:relative}
 .tiles .file>.row{flex-direction:column;text-align:center}
 .tiles .file>.row>.grow{width:100%}
-.tiles .badge,.thumb{height:64px;width:100%;border-radius:6px;object-fit:cover}
+.tiles .badge,.tiles .thumbSlot{height:64px;width:100%;border-radius:6px}
+.tiles .thumbSlot{display:flex;align-items:center;justify-content:center;min-width:0}
+.tiles .thumbSlot img.thumb{display:block;flex:none;width:auto;height:auto;max-width:100%;max-height:100%;object-fit:contain}
+.tiles .file>.row{min-width:0}
 .tiles .i{position:absolute;top:7px;right:8px;background:var(--rail)}
 .boardHead{padding:0 6px}
 #stage{flex:1;min-height:0;display:flex;gap:1px;background:var(--border)}
@@ -149,11 +156,11 @@
 #history .operations .i{padding:0}
 #history .operations .ico{width:15px;height:15px}
 #history #overflow{display:none}
-@container directory (max-width:270px){
+@container directory (max-width:340px){
     #history #explore{width:25px;font-size:0;padding:5px 0;gap:0}
     #history .operations button{padding-inline:4px}
 }
-@container directory (max-width:219px){
+@container directory (max-width:255px){
     #history #overflow{display:flex;order:-1}
     #history #explore,#history #pinFolder{display:none}
     #history #mkdir{margin-left:auto}
@@ -286,3 +293,21 @@
 #stage table{border-collapse:collapse;align-self:flex-start;zoom:var(--magnify);user-select:text;font-size:13px}
 #stage td{border:1px solid var(--line);white-space:pre;padding:6px 10px;min-width:90px}
 #stage td:first-child{position:sticky;left:0;min-width:36px;color:var(--dim);background:var(--bg)}
+
+#history .operations{flex-wrap:wrap}
+@container directory (max-width:235px){
+    #history #mkdir,#history #quickNote,#history #addFiles{padding-inline:3px}
+    #history #mkdir .ico,#history #quickNote .ico,#history #addFiles .ico{display:none}
+}
+#newRow{margin:4px 0;color:var(--p)}
+#newRow input{flex:1;min-width:0;padding:5px}
+#newRow small{display:block;overflow-wrap:anywhere}
+#newRow .error{color:#dc6951}
+.canvas.markdown{flex-direction:column;gap:10px}
+.markdown .row{flex-wrap:wrap}
+.markdown textarea{resize:none;flex:1;min-height:100px;line-height:1.8;user-select:text;padding:16px}
+.canvas.word{display:block;overscroll-behavior:contain;overflow-anchor:none}
+.canvas.word .paper{margin:0 auto 14px;background:white;position:relative;box-shadow:0 2px 10px #0002}
+.canvas.word .paper img{display:block;width:100%;height:auto}
+.canvas .message:has(.excerpt){width:100%;margin:0;overflow:hidden}
+.canvas .excerpt{margin:12px auto;padding:8%;background:var(--rail);color:var(--text);text-align:left;min-height:90%}

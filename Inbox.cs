@@ -6,7 +6,7 @@ using System.Text.RegularExpressions;
 
 namespace NexusStudio;
 
-internal sealed record Notice(string Id,string Who,string Status,string Title,string Body,long Time,string Chat,string Bot,string Session="",string Scope="");
+internal sealed record Notice(string Id,string Who,string Status,string Title,string Body,long Time,string Chat,string Bot,string Session="",string Scope="",string Project="");
 internal sealed record Feed(List<Notice> Items,List<string> Errors,long Time);
 
 internal sealed class Inbox {
@@ -70,6 +70,17 @@ internal sealed class Inbox {
                     foreach(var e in o.GetProperty(child).EnumerateArray())add(e);
                 }catch(Exception ex){errors.Add(label+" · "+(ex is IOException?ex.Message:"无法解析数据，请核对 Orca 版本"));}
             }
+            var projects=new Dictionary<string,string>();
+            await Fetch("项目",["repo","list"],"repos",r=>{
+                var dir=new DirectoryInfo(r.S("path"));
+                projects[r.S("id")]=dir.Name=="Source"?dir.Parent?.Name??dir.Name:dir.Name;
+            });
+            string Project(string scope){
+                var id=scope.Split("::")[0];
+                if(!projects.TryGetValue(id,out var name))return "";
+                if(name=="ArcStudio")return "Nexus Studio";
+                return name;
+            }
             List<JsonElement> agents=[];
             await Fetch("本机会话",["agent","list"],"agents",e=>agents.Add(e));
             var routes=agents.Where(LocalChat).GroupBy(e=>e.S("orcaSessionId"))
@@ -86,7 +97,9 @@ internal sealed class Inbox {
                     bool connected=routes.TryGetValue(chat,out var agent);
                     var reply=e.S("lastSaid").Trim();
                     if(reply.Length==0)return;
-                    items.Add(new("chat-"+Fingerprint(chat+reply),connected?TypeName(agent.S("agent")):"未知","新回复",
+                    var state=connected?agent.S("state"):"";
+                    var status=state switch{"working"=>"进行中","blocked" or "waiting"=>"待处理","done"=>"已完成",_=>"新回复"};
+                    items.Add(new("chat-"+Fingerprint(chat+reply+status),connected?TypeName(agent.S("agent")):"未知",status,
                         Limit(e.S("title"),120),Limit(reply),At(e,"lastActivityAt"),chat,bot));
                 });
                 await Fetch(bot+" · 事项",["bot","item","list","--bot",bot,"--limit","80"],"items",e=>{
@@ -113,7 +126,7 @@ internal sealed class Inbox {
             }
             foreach(var e in agents){
                 var sid=e.S("orcaSessionId");
-                if(sid==""||items.Any(x=>x.Chat==sid&&x.Status=="新回复"))continue;
+                if(sid==""||items.Any(x=>x.Chat==sid&&x.Id.StartsWith("chat-")))continue;
                 string key=e.S("state"),status=key switch{"working"=>"进行中","blocked" or "waiting"=>"待处理","done"=>"已完成",_=>"动态"};
                 var body=e.S("lastAssistantMessage");
                 var title=Limit(e.S("title"),140);
@@ -123,6 +136,7 @@ internal sealed class Inbox {
             }
             items=items.Select(n=>n.Chat!=""&&routes.TryGetValue(n.Chat,out var route)&&ScopeOf(route)!=""
                 ?n with {Session=n.Chat,Scope=ScopeOf(route)}:n)
+                .Select(n=>n with {Project=Project(n.Scope)})
                 .DistinctBy(n=>n.Id).OrderByDescending(n=>n.Time).ToList();
             last=new(items,errors,DateTimeOffset.Now.ToUnixTimeMilliseconds());
             return last;
@@ -150,13 +164,13 @@ internal sealed class Inbox {
     }
     public async Task<object> History(string id,string sid){
         await VerifyTarget(id,sid);
-        var data=await Run("agent","read","orca_session_id:"+sid,"--limit","60");
+        var data=await Run("agent","read","orca_session_id:"+sid,"--limit","100");
         if(data.S("orcaSessionId")!=sid)throw new IOException("历史目标不匹配");
         return data.GetProperty("entries").EnumerateArray()
             .Where(e=>e.S("kind")=="message"&&(e.S("role") is "user" or "assistant"))
-            .Select(e=>new {role=e.S("role"),text=Limit(e.S("text"),6000)}).ToArray();
+            .Select(e=>new {role=e.S("role"),text=e.S("text")}).ToArray();
     }
-    public async Task<bool> Send(IWin32Window owner,string id,string sid,string text){
+    public async Task<bool> Send(IWin32Window owner,string id,string sid,string text,bool steer=false){
         text=text.Trim();
         if(text.Length is 0 or >4000||text.StartsWith('-')||text.Contains('\0'))
             throw new IOException("请输入 1 至 4000 字，首字符不能是短横线");
@@ -167,11 +181,14 @@ internal sealed class Inbox {
             if(row.Session!=sid||sid=="")throw new IOException("回复目标已变化");
             var key=Fingerprint(sid+"|"+text);
             if(attempted.Contains(key))throw new IOException("已尝试过相同内容，请在 Orca 核对，避免重复");
-            if(MessageBox.Show(owner,$"本机 Orca · {row.Bot} · {row.Who}\n{row.Title}\n{sid}\n\n{Limit(text,300)}",
-                "确认发到此会话？",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return false;
+            if(MessageBox.Show(owner,$"本机 Orca · {row.Bot} · {row.Who}\n{row.Title}\n{sid}\n\n{Limit(text,600)}",
+                steer?"立即向当前任务发送指令？":"确认发到此会话？",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return false;
             await VerifyTarget(id,sid);
             attempted.Add(key);
-            try{await Run("agent","send","--id","orca_session_id:"+sid,"--text",text);}
+            try{
+                string[] args=["agent","send","--id","orca_session_id:"+sid,"--text",text];
+                await Run(steer?[..args,"--now"]:args);
+            }
             catch{throw new IOException("未确认送达，草稿已保留。请先在 Orca 核对，勿重复发送");}
             return true;
         }finally{sending=false;}

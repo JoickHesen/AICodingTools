@@ -34,7 +34,7 @@ internal sealed partial class Workspace {
             if(file.Length>(thumb?12:64)*1024*1024)return Skip("文件过大，已跳过解码（上限 64 MB）");
             using var input=file.AsRandomAccessStream();
             using var output=new InMemoryRandomAccessStream();
-            uint pages=1,limit=thumb?180u:2200u;
+            uint pages=1,limit=thumb?336u:2200u;
             string dimensions="";
             if(ext==".pdf"){
                 var pdf=await PdfDocument.LoadFromStreamAsync(input);
@@ -52,7 +52,7 @@ internal sealed partial class Workspace {
                 dimensions=$"{w} × {h}";
                 double scale=Math.Min(1,(double)limit/Math.Max(w,h));
                 using var bitmap=await decoder.GetSoftwareBitmapAsync(BitmapPixelFormat.Bgra8,BitmapAlphaMode.Premultiplied,
-                    new BitmapTransform{ScaledWidth=(uint)Math.Max(1,w*scale),ScaledHeight=(uint)Math.Max(1,h*scale)},
+                    new BitmapTransform{ScaledWidth=(uint)Math.Max(1,Math.Round(w*scale)),ScaledHeight=(uint)Math.Max(1,Math.Round(h*scale))},
                     ExifOrientationMode.RespectExifOrientation,ColorManagementMode.DoNotColorManage);
                 var encoder=await BitmapEncoder.CreateAsync(BitmapEncoder.PngEncoderId,output);
                 encoder.SetSoftwareBitmap(bitmap);

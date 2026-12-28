@@ -1,0 +1,56 @@
+using System;
+using System.IO;
+using System.IO.Compression;
+using System.Reflection;
+using System.Security.Cryptography;
+using System.Windows.Forms;
+
+[assembly: AssemblyVersion("@VERSION@.0")]
+[assembly: AssemblyProduct("Nexus Studio")]
+internal class Setup {
+    [STAThread]
+    static int Main(string[] args) {
+        bool test=args.Length==2 && args[0]=="--verify-to";
+        string root=test?Path.GetFullPath(args[1]):Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Nexus Studio");
+        string dest=Path.Combine(root,"Releases","NexusStudio-@VERSION@");
+        string temp=dest+"-"+Guid.NewGuid().ToString("N");
+        try {
+            if(!test && MessageBox.Show("安装 Nexus Studio v@VERSION@ 到\n"+dest+"\n需要 .NET 10 桌面运行时 x64 和 WebView2。","Nexus Studio",MessageBoxButtons.OKCancel)!=DialogResult.OK)return 0;
+            if(Directory.Exists(dest))throw new IOException("已存在此版本，未覆盖。");
+            Directory.CreateDirectory(temp);
+            using(var stream=Assembly.GetExecutingAssembly().GetManifestResourceStream("portable.zip"))
+            using(var hash=SHA256.Create()){
+                if(BitConverter.ToString(hash.ComputeHash(stream)).Replace("-","")!="@HASH@")throw new InvalidDataException("安装内容校验失败");
+                stream.Position=0;
+                using(var zip=new ZipArchive(stream,ZipArchiveMode.Read)){
+                    foreach(var item in zip.Entries){
+                        string path=Path.GetFullPath(Path.Combine(temp,item.FullName));
+                        if(item.FullName.Contains(":")||!path.StartsWith(temp+"\\",StringComparison.OrdinalIgnoreCase))throw new InvalidDataException();
+                        Directory.CreateDirectory(Path.GetDirectoryName(path));
+                        if(item.Name.Length!=0)item.ExtractToFile(path);
+                    }
+                }
+            }
+            if(!File.Exists(Path.Combine(temp,"NexusStudio.exe")) || AssemblyName.GetAssemblyName(Path.Combine(temp,"NexusStudio.dll")).Version.ToString(3)!="@VERSION@")throw new InvalidDataException();
+            Directory.Move(temp,dest);
+            if(!test){
+                string shortcut=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs),"Nexus Studio @VERSION@.lnk");
+                if(!File.Exists(shortcut)){
+                    dynamic shell=Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell"));
+                    dynamic link=shell.CreateShortcut(shortcut);
+                    link.TargetPath=Path.Combine(dest,"NexusStudio.exe");
+                    link.WorkingDirectory=dest;
+                    link.Save();
+                }
+                MessageBox.Show("安装完成。程序位于\n"+dest,"Nexus Studio");
+            }
+            return 0;
+        }catch(Exception e){
+            if(!test)MessageBox.Show(e.Message,"Nexus Studio");
+            else Console.Error.WriteLine(e.Message);
+            return 1;
+        }finally{
+            if(Directory.Exists(temp))Directory.Delete(temp,true);
+        }
+    }
+}

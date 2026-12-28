@@ -46,7 +46,14 @@ def word():
                 end = doc.GoTo(1, 1, i+2).Start if i+1 < count else doc.Content.End
                 return doc.Range(start, end).Text or ""
             i = locate(count, text)
-            return dict(emf=encode(bytes(pages(i+1).EnhMetaFileBits)), pages=count, index=i)
+            # Flush the requested page before Protected View shutdown.
+            for page in [i, *range(i+1, min(count, i+5)), *range(i-1, max(-1,i-3), -1)]:
+                print(json.dumps(dict(emf=encode(bytes(pages(page+1).EnhMetaFileBits)),
+                                      pages=count, index=page)), flush=True)
+                if page == i and count > 1 and "--defer" in sys.argv[4:]:
+                    # Defer neighbouring pages until the host has rasterized the first.
+                    if not sys.stdin.readline():
+                        break
         finally:
             win.Close()
     finally:
@@ -260,4 +267,6 @@ def read():
 
 
 sys.stderr.reconfigure(encoding="utf-8")
-print(json.dumps(read(),allow_nan=False))
+result = read()
+if result is not None:
+    print(json.dumps(result,allow_nan=False))

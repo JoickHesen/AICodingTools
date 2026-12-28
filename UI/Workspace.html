@@ -308,12 +308,13 @@ input[type=checkbox]{accent-color:var(--p);cursor:pointer}
 </header>
 <div id="desk">
 <aside id="library">
-<div class="head" id="directoryHead"><button id="libraryToggle" class="i" title="收起工作目录" aria-label="收起工作目录" aria-controls="library" aria-expanded="true" data-icon="layout"></button><h2 class="grow">工作目录</h2><button class="i" data-icon="plus" title="添加本机目录" id="addRoot"></button></div>
-<div class="row" id="history"><button class="i" id="back" data-icon="prev" title="返回"></button><button class="i" id="forward" data-icon="next" title="前进"></button><button class="i" id="up" data-icon="up" title="上一级"></button><span class="vl"></span><div class="grow" id="crumb"></div><button class="i" id="refresh" data-icon="reset" title="刷新 F5"></button><div class="row operations"><button class="i" id="pinFolder" title="收藏目录" data-icon="fav"></button><button id="explore" title="打开目录" data-icon="folder">打开目录</button><button id="mkdir" data-icon="newdir">新建</button><button id="addFiles" class="primary" data-icon="upload">添加</button><button id="overflow" class="i" title="更多文件操作" data-icon="more"></button></div></div>
+<div class="head" id="directoryHead"><button id="libraryToggle" class="i" title="收起工作目录" aria-label="收起工作目录" aria-controls="library" aria-expanded="true" data-icon="layout"></button><h2 class="grow">工作目录</h2><button class="i" data-icon="plus" title="添加文件夹到工作目录（可多选）" aria-label="添加工作目录" id="addRoot"></button></div>
+<div class="row" id="history"><button class="i" id="back" data-icon="prev" title="返回"></button><button class="i" id="forward" data-icon="next" title="前进"></button><button class="i" id="up" data-icon="up" title="上一级"></button><span class="vl"></span><div class="grow" id="crumb"></div><button class="i" id="refresh" data-icon="reset" title="刷新 F5"></button><div class="row operations"><button class="i" id="pinFolder" title="收藏目录" data-icon="fav"></button><button id="explore" title="打开目录" data-icon="folder">打开目录</button><button id="mkdir" title="新建文件夹 · 右键选择文件类型" data-icon="newdir">新建</button><button id="quickNote" data-icon="pencil">速记</button><button id="addFiles" title="添加文件到当前目录" class="primary" data-icon="upload">添加</button><button id="overflow" class="i" title="更多文件操作" data-icon="more"></button></div></div>
 <div class="seg" id="places"><button class="on" data-placeview="0">目录</button><button data-placeview="1">收藏 <small id="pinNumber"></small></button></div>
 <div id="pins" hidden></div>
 <div id="browserFiles">
 <div id="dirs"></div>
+<button id="addDirectory" data-icon="plus" title="从本机选择一个或多个文件夹，也可以从资源管理器拖到这里">添加文件夹</button>
 
 <div hidden><span id="folder"></span><span id="loc"></span></div>
 </div>
@@ -324,8 +325,11 @@ input[type=checkbox]{accent-color:var(--p);cursor:pointer}
 <small class="row" data-icon="clock">最近打开</small><div class="grow row" id="openedFiles" role="group" aria-label="最近打开的文件"></div>
 <button id="allRecent" class="i" title="查看全部最近文件" aria-label="查看全部最近文件" data-icon="down" hidden></button>
 <div class="row panelTools">
-<button id="inspect" title="详情" data-icon="sliders">详情</button>
+<button id="toFolder" data-icon="folder" title="返回目录">目录</button><button id="inspect" title="详情" data-icon="sliders">详情</button>
 <button id="infoToggle" title="工作文件与待办" data-icon="folder">文件</button></div>
+</div>
+<div id="explorer" hidden>
+<div class="row" id="explorerHead"><button class="i" id="parentDir" data-icon="up" title="上一级"></button><div class="grow" id="address" role="navigation" aria-label="当前路径" title="点击输入路径"></div><button id="viewGrid" class="i" data-icon="grid" title="切换缩略图与列表"></button></div>
 </div>
 <div id="stage"></div>
 <div class="row" id="controls">
@@ -338,28 +342,36 @@ input[type=checkbox]{accent-color:var(--p);cursor:pointer}
 <div id="filePanel"><div class="row searchrow"><label class="find"><span data-icon="search"></span><input placeholder="搜索文件名…" id="q"></label><label id="deep" title="输入关键词后在子目录中搜索"><input type="checkbox" id="recursive">含子目录</label></div>
 <div class="row filters"><select id="kinds" title="文件类型"></select><select id="sorting" title="排序"></select></div>
 <div id="filebox" tabindex="0"></div></div>
-<div id="details" hidden></div>
+<div id="folderInfo" hidden></div><div id="details" hidden></div>
 <div class="split horizontal" id="jobSplit"></div>
 <div id="tasks">
-<div class="row taskHeader"><button id="taskToggle" aria-expanded="true" aria-controls="jobarea" data-icon="down">我的待办 <b id="pending"></b></button><span class="grow"></span><select id="jobsView" title="筛选待办"><option>全部</option><option>未完成</option><option>今天与逾期</option><option>已完成</option></select><button class="i" id="jobNew" data-icon="plus" title="添加详细待办"></button></div>
-<div id="jobarea">
+<div class="row taskHeader"><button id="taskToggle" aria-expanded="true" aria-controls="jobarea" data-icon="down">我的待办 <b id="pending"></b></button><span class="grow"></span><select id="jobsView" title="筛选待办"><option>全部</option><option>未完成</option><option>今天与逾期</option><option>已完成</option></select><button class="i" id="workHome" title="工作任务与待办" aria-label="工作任务与待办" data-icon="stack"></button><button class="i" id="jobNew" data-icon="plus" title="添加详细待办"></button></div>
+<button id="jobFilter" hidden></button><div id="jobarea">
 <div id="add"><input id="quick" maxlength="300" placeholder="记一条待办，回车添加"><button class="i" id="quickSave" data-icon="enter" title="添加"></button></div>
 <div id="joblist"></div></div></div>
 </section>
 </div>
 <div id="mailarea" hidden>
   <button id="mailBack" data-icon="prev">返回收件箱</button>
+  <aside id="projects" aria-label="协同导航">
+    <div class="bt"><h2>AI 协同</h2><button class="i" id="hideProjects" data-icon="prev" title="收起导航"></button></div>
+    <button id="overview" data-icon="grid">任务总览</button><div id="statusNav"></div>
+    <h3>我的项目</h3><div id="projectNav"></div>
+    <h3>智能体</h3><div id="agentNav"></div>
+  </aside>
+  <div class="split" id="projectSplit"></div>
   <div class="mailList">
     <div class="mailTools">
-      <div class="row mailHeading"><h2 id="listTitle">收件箱</h2><small id="feedTotal"></small>
+      <div class="row mailHeading"><button id="showProjects" class="i" data-icon="layout" title="展开导航"></button><h2 id="listTitle">会话</h2><small id="feedTotal"></small>
         <div class="row mailSearch"><label class="find"><span data-icon="search"></span><input id="mailQuery" type="search" placeholder="搜索消息" aria-label="搜索通知"></label></div>
         <button class="i" id="refreshMail" data-icon="reset" aria-label="刷新"></button>
         <button class="i" id="botSettings" data-icon="gear" title="协同设置"></button></div>
       <div class="row mailStates"><div id="boxes" aria-label="消息分类"></div>
-        <button id="filterMail" data-icon="sliders" aria-controls="filterPopup" aria-expanded="false">筛选</button></div>
+        <button class="i" id="markList" title="当前列表全部标为已读" aria-label="当前列表全部标为已读" data-icon="unread"></button><button id="filterMail" data-icon="sliders" aria-controls="filterPopup" aria-expanded="false">筛选</button></div>
       <div class="row" id="appliedFilters" hidden></div>
       <div id="filterPopup" hidden>
-        <div class="bt"><b>筛选消息</b><button id="clearFilters">重置</button></div>
+        <div class="bt"><button id="smallOverview">任务总览</button><button id="clearFilters">重置</button></div>
+        <label>项目<select id="projectFilter"></select></label>
         <label>任务状态<select id="moreStates"></select></label>
         <label>智能体<select id="channels"></select></label>
         <button id="finishFilters" class="primary">完成</button>
@@ -381,7 +393,11 @@ input[type=checkbox]{accent-color:var(--p);cursor:pointer}
   <iframe title="氛围管理 · 分区调光与后期演示" id="lightFrame" sandbox="allow-scripts" hidden></iframe>
 </div>
 <div class="status"><div class="row"><span class="dot"></span><span id="saveState">本地保存</span><span id="fileSep" class="vl"></span><span id="activity">正在打开…</span></div><div class="row"><span id="searchHint">Ctrl F 搜索</span><span class="vl"></span><button id="help" data-icon="help">使用说明</button></div></div>
-<div class="menu" id="menu"></div><div id="pop"><div id="dialog" role="dialog" aria-modal="true"></div></div><div id="toast" role="status"></div>
+<div class="menu" id="menu"></div><div class="menu" id="workMenu"></div><div id="pop"><div id="dialog" role="dialog" aria-modal="true"></div></div><div id="toast" role="status"></div>
+<div id="actionTip" role="tooltip" hidden>
+  <div><span id="tipText"></span><kbd id="tipKey"></kbd></div>
+  <div id="tipNote" hidden></div>
+</div>
 </div><script>
 
 const $=id=>document.getElementById(id),all=s=>Array.from(document.querySelectorAll(s)),paths={
@@ -391,6 +407,7 @@ search:'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0 M15 15l6 6',plus:'M12 5v14 M5 12h14
 fx:'M10 6Q8 13 2 14q6 1 8 8 1-7 7-8-6-1-7-8Z M18 2v8 M14 6h8 M4 3v4 M2 5h4',undo:'M9 5l-6 6 6 6 M4 11h11q7 0 5 9',redo:'M15 5l6 6-6 6 M20 11H9q-7 0-5 9',compare:'M10 4H3v16h7 M14 4h7v16h-7 M12 2v20',expand:'M3 9V3h6 M15 3h6v6 M21 15v6h-6 M9 21H3v-6',grid2:'M7 3 5 21 M18 3l-2 18 M3 8h18 M3 16h18',mouse:'M5 9a7 7 0 0 1 14 0v6a7 7 0 0 1-14 0z M12 6v4',loop:'M4 11V9a3 3 0 0 1 3-3h13l-3-3 M20 6l-3 3 M20 13v2a3 3 0 0 1-3 3H4l3-3 M4 18l3-3',
 back:'M5 5v14 M19 5 9 12l10 7z',forward:'M19 5v14 M5 5l10 7-10 7z',pause:'M6 5h4v14H6z M14 5h4v14h-4z',play:'M6 4l13 8-13 8z',start:'M5 5v14 M20 5 9 12l11 7z',tracks:'M3 5h18 M3 12h18 M3 19h18 M8 3v4 M16 10v4 M10 17v4',sliders:'M3 7h3 M10 7h11 M3 17h11 M18 17h3 M6 5h4v4H6z M14 15h4v4h-4z',reset:'M4 3v6h6 M4 9a9 9 0 1 1 0 7',
 eye:'M2 12Q12-3 22 12 12 27 2 12Z M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0',off:'M3 3l18 18 M3 12q2-4 5-5 M12 5q6 0 10 7l-3 4 M6 16q4 4 10 2',monitor:'M3 4h18v13H3z M12 17v3 M8 20h8',check:'M5 12l4 4L20 5 M20 13v7H4V4h10',ok:'M5 12l4 4L20 5',bell:'M4 17h16Q18 15 18 10a6 6 0 0 0-12 0q0 5-2 7 M10 20q2 3 4 0',copy:'M8 8h12v13H8z M15 5V3H3v13h2',close:'M6 6l12 12 M6 18 18 6'};
+paths.trash='M3 6h18 M9 6V3h6v3 M5 6l1 15h12l1-15 M10 10v7 M14 10v7';
 function ic(i){return '<svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path d="'+paths[i]+'"/></svg>'}
 const {sin,cos,PI,pow,sqrt,abs,min,max,round,floor}=Math,TAU=2*PI,clamp=(n,a,b)=>min(b,max(a,n)),copy=x=>JSON.parse(JSON.stringify(x)),str=JSON.stringify;
 

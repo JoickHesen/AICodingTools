@@ -346,7 +346,7 @@ function projectInfo(){
  action('startOver',()=>{closePop();go(0,'door')})
 }
 action('sample',projectInfo);action('project',projectInfo);
-action('help',()=>modal('操作说明','<p>单击图上节点，查看上游、下游和说明。双击把它设为关系中心。点击连线上的文字，可检查这条关系的依据。</p><p><b>查找路径</b> 沿引用方向寻找最短连接。<b>影响分析</b> 沿相反方向查找可能受影响的对象。</p><p>在蓝图逻辑中点击 OpenDoor()，再点「查看代码」即可读到示例 C++ 定义。</p><div class="box"><kbd>Ctrl K</kbd> 搜索 <kbd>F</kbd> 专注画布 <kbd>0</kbd> 复位 <kbd>Esc</kbd> 返回</div>'));
+action('help',()=>modal('操作说明','<p>单击图上节点，查看上游、下游和说明。双击把它设为关系中心。点击连线上的文字，可检查这条关系的依据。</p><p><b>查找路径</b> 沿引用方向寻找最短连接。<b>影响分析</b> 沿相反方向查找可能受影响的对象。</p><p>在蓝图逻辑中点击 OpenDoor()，再点「查看代码」即可读到示例 C++ 定义。</p><div class="box"><kbd>'+safe(graphKeys.graphFind)+'</kbd> 搜索 <kbd>'+safe(graphKeys.graphFull)+'</kbd> 专注画布 <kbd>'+safe(graphKeys.graphReset)+'</kbd> 复位 <kbd>'+safe(graphKeys.escape)+'</kbd> 返回</div>'));
 function findPath(a,b,guess=false){
  let q=[{nodes:[a],edges:[]}],done=new Set([a]);while(q.length){let r=q.shift(),last=r.nodes.at(-1);if(last===b)return r;
  for(let e of outL(last)){if((e[2]===10&&!guess)||done.has(e[1]))continue;done.add(e[1]);q.push({nodes:[...r.nodes,e[1]],edges:[...r.edges,e]})}}return null
@@ -376,10 +376,27 @@ $('stage').onpointerdown=e=>{if(e.target.closest('button'))return;pointer=[e.cli
 $('stage').onpointermove=e=>{if(!$('stage').hasPointerCapture(e.pointerId))return;const q=+app.style.zoom;px=pointer[2]+(e.clientX-pointer[0])/q;py=pointer[3]+(e.clientY-pointer[1])/q;transform()};
 $('stage').addEventListener('wheel',e=>{e.preventDefault();let r=$('stage').getBoundingClientRect(),q=+app.style.zoom;zoom(e.deltaY>0?-.1:.1,(e.clientX-r.left-r.width/2)/q,(e.clientY-r.top-r.height/2)/q+14)},{passive:false});
 action('map',e=>{let r=$('map').getBoundingClientRect();z=max(1.2,z);let k=min(($('stage').clientWidth-20)/W,($('stage').clientHeight-105)/H)*z;px=(.5-(e.clientX-r.left)/r.width)*W*k;py=(.5-(e.clientY-r.top)/r.height)*H*k;transform()});
+let graphKeys={graphFind:'Ctrl+K',graphAlt:'/',graphFull:'F',graphReset:'0',escape:'Escape'}
+function graphAction(id){
+ if(id==='escape'){if($('pop').style.display==='flex')closePop();else if(focusState)fullscreen();else if(activeEdge!=null)choose(sel);else if(route)restore(trail,future);else reset();return}
+ if($('pop').style.display==='flex')return
+ if(['graphFind','graphAlt','find','findAlt'].includes(id))search()
+ else if(id==='graphFull')fullscreen()
+ else if(id==='graphReset')reset()
+ else if(id&&parent!==window)parent.postMessage({graphGlobal:id},'*')
+}
+window.addEventListener('message',e=>{
+ if(e.source!==parent)return
+ if(e.data?.graphKeys){graphKeys=e.data.graphKeys;document.querySelector('#find kbd').textContent=graphKeys.graphFind}
+ else if(e.data?.action)graphAction(e.data.action)
+})
 document.addEventListener('keydown',e=>{
- if(e.key==='Escape'){if($('pop').style.display==='flex')closePop();else if(focusState)fullscreen();else if(activeEdge!=null)choose(sel);else if(route)restore(trail,future);else reset();return}
- if(e.target.matches('input,select')||$('pop').style.display==='flex')return;
- if((e.ctrlKey&&e.key.toLowerCase()==='k')||e.key==='/'){e.preventDefault();search()}else if(e.key==='f'&&!e.ctrlKey)fullscreen();else if(e.key==='0'&&!e.ctrlKey)reset()
+ if(e.isComposing||e.metaKey)return
+ if(e.key==='Escape'&&$('pop').style.display==='flex'){closePop();return}
+ if(e.target.matches('input,select,textarea'))return
+ const key=(e.ctrlKey?'Ctrl+':'')+(e.altKey?'Alt+':'')+(e.shiftKey?'Shift+':'')+(e.key===' '?'Space':e.key.length===1?e.key.toUpperCase():e.key)
+ const id=Object.keys(graphKeys).find(id=>graphKeys[id]===key)
+ if(id){e.preventDefault();graphAction(id)}
 });
 addCss(`
 #app.narrow{--right:256px;--left:211px}

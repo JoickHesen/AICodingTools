@@ -1,0 +1,32 @@
+﻿#app #workMenu{z-index:42;max-height:92%;overflow:auto}
+#app #menu [aria-haspopup]{color:var(--p)}
+#menu .item[aria-haspopup]:hover,#workMenu .item:hover{background:var(--tint)}
+#app #tasks .taskHeader{gap:2px;flex-wrap:wrap;min-height:40px;height:auto}
+#app #tasks .taskHeader .i{width:24px;padding:2px}
+#app #tasks .taskHeader #workHome{color:var(--p)}
+#app #joblist .parentTask{display:block;color:var(--dim);font-size:11px;text-align:left;max-width:100%}
+#app #joblist .job .grow{min-width:0;display:block}
+#app #joblist .job .parentTask{margin-top:3px}
+#filebox .hasWork>.row{position:relative}
+#filebox .hasWork>.row:after,#library .hasWork .grow:before{content:"";display:inline-block;background:#ee9327;width:8px;height:8px;border-radius:50%;box-shadow:0 0 0 2px var(--rail);pointer-events:none}
+#filebox .hasWork>.row:after{position:absolute;top:2px;left:2px}
+#library .hasWork .grow:before{margin:0 6px 1px 2px}
+#app #dialog:has(.workList){width:min(620px,94%)}
+#dialog .workScope,#dialog .workActions,#dialog .workHeading{display:flex;align-items:center;gap:7px;margin:14px 0}
+#dialog .workActions{flex-wrap:wrap}
+#dialog .workScope{color:var(--dim);min-width:0}
+#dialog .workSearch{margin-bottom:8px}
+#dialog .workList,#workPaths{max-height:42vh;overflow:auto;overscroll-behavior:contain}
+#workPaths{max-height:20vh}
+#workPaths:not(:empty){margin-top:12px}
+#dialog .workRow,#dialog .workPath,#dialog .workOpen{display:flex;gap:10px;align-items:center;text-align:left;justify-content:flex-start;white-space:normal;min-width:0}
+#dialog .workPath button.grow{display:block;text-align:left;font-weight:400;user-select:text}
+#dialog .workRow{padding:10px 7px;cursor:pointer;border-radius:6px;width:100%;font-weight:400}
+#dialog .workRow:hover,#dialog .workRow:has(:checked){background:var(--tint)}
+#dialog .workRow .grow,#dialog .workRow span{min-width:0;overflow-wrap:anywhere}
+#dialog .workRow small,#dialog .workHeading small{display:block;color:var(--dim);font-size:12px;font-weight:400;margin-top:3px}
+#dialog .workRow .kindPill{background:var(--soft);color:var(--p);border-radius:5px;font-size:12px;padding:4px 7px;flex:none}
+#dialog .workOpen{padding:0;font:inherit}
+#dialog .workHeading{justify-content:space-between;flex-wrap:wrap}
+#dialog .workList+.bt{margin-top:16px}
+#dialog #taskSourceHint{color:var(--dim)}

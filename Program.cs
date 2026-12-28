@@ -13,6 +13,7 @@ internal static class Program {
     static int Main(string[] args){
         bool test=args.Length==1&&args[0]=="--self-check";
         ApplicationConfiguration.Initialize();
+        if(!test&&Updater.Redirect())return 0;
         string suffix=test?".Verify":".User";
         // Keep the original instance keys so both versions cannot write the same workspace.
         using var mutex=new Mutex(false,@"Local\ArcStudio.Desktop.1"+suffix,out bool first);
@@ -44,16 +45,18 @@ internal sealed partial class MainWindow:Form {
     readonly Inbox inbox=new();
     readonly Workspace ws;
     readonly bool test;
-    readonly string? samples;
+    readonly string? samples=null;
     readonly string data;
     internal int ExitCode {get;private set;}
     CancellationTokenSource? pendingList;
     bool copying,loaded;
+    readonly Updater updates=new();
+    bool updateReady,confirmedExit;
     static string LocalData() {
-        var release=Directory.GetParent(Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory));
+        var release=Directory.GetParent(Path.TrimEndingDirectorySeparator(Updater.Home));
         if(release?.Name.Equals("Releases",StringComparison.OrdinalIgnoreCase)==true&&release.Parent!=null)
             return Path.Combine(release.Parent.FullName,"Data");
-        return Path.Combine(Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory),"Data");
+        return Path.Combine(Updater.Home,"Data");
     }
     [DllImport("dwmapi.dll")]
     static extern int DwmSetWindowAttribute(IntPtr h,int key,ref int value,int size);
@@ -80,9 +83,26 @@ internal sealed partial class MainWindow:Form {
         web.Dock=DockStyle.Fill;web.DefaultBackgroundColor=BackColor;
         Controls.Add(web);
         Shown+=async (_,_)=>await StartAsync();
-        FormClosing+=(_,e)=>{
+        FormClosing+=async (_,e)=>{
             if(copying&&e.CloseReason==CloseReason.UserClosing){e.Cancel=true;MessageBox.Show(this,"请等文件复制完成后再关闭。","Nexus Studio");}
-            else {pendingList?.Cancel();StopReaders();}
+            else if(!test&&loaded&&!confirmedExit&&e.CloseReason==CloseReason.UserClosing){
+                e.Cancel=true;
+                try{
+                    var unsafeExit=await web.CoreWebView2.ExecuteScriptAsync(
+                        "!!(mdDrafts.size || sendingTo.size || [...drafts.values()].some(Boolean) || "+(updateReady?"true":"false")+" && (draft || sendingTo.size || [...drafts.values()].some(Boolean) || $('pop').style.display==='flex' || document.activeElement.matches('textarea,input,[contenteditable=true]')))");
+                    if(unsafeExit!="false"&&MessageBox.Show(this,"可能有未保存的内容，仍要退出吗？","Nexus Studio",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
+                }catch{
+                    if(MessageBox.Show(this,"无法确认保存状态，仍要关闭吗？","Nexus Studio",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
+                }
+                if(!copying&&!IsDisposed){confirmedExit=true;Close();}
+            }
+            else {pendingList?.Cancel();sizeJob?.Cancel();watch?.Dispose();StopReaders();}
+        };
+        FormClosed+=(_,e)=>{
+            if(updateReady&&confirmedExit&&e.CloseReason==CloseReason.UserClosing&&updates.Staged is string id&&(!updates.Automatic||ws.State.InstallUpdates)){
+                try{Updater.Plain(Updater.Store);Updater.Write(Updater.Store,"pending",id);}
+                catch{MessageBox.Show("更新未能启用，当前版本保持不变。","Nexus Studio");}
+            }
         };
     }
     internal void BringForward() {
@@ -102,12 +122,14 @@ internal sealed partial class MainWindow:Form {
             var view=web.CoreWebView2;
             view.Profile.PreferredColorScheme=CoreWebView2PreferredColorScheme.Auto;
             view.Settings.AreDefaultContextMenusEnabled=false;
+            view.Settings.AreBrowserAcceleratorKeysEnabled=false;
+            view.Settings.IsZoomControlEnabled=false;
             view.Settings.AreDevToolsEnabled=false;
             view.Settings.AreHostObjectsAllowed=false;
             view.Settings.IsPasswordAutosaveEnabled=false;
             view.Settings.IsGeneralAutofillEnabled=false;
             view.Settings.IsStatusBarEnabled=false;
-            web.AllowExternalDrop=false;
+            web.AllowExternalDrop=true;
             view.NavigationStarting+=(_,e)=>{if(e.Uri!="about:blank"&&!e.Uri.StartsWith("data:text/html",StringComparison.OrdinalIgnoreCase))e.Cancel=true;};
             view.NewWindowRequested+=(_,e)=>e.Handled=true;
             view.PermissionRequested+=(_,e)=>e.State=CoreWebView2PermissionState.Deny;
@@ -138,8 +160,8 @@ internal sealed partial class MainWindow:Form {
             view.NavigateToString(Resource("Workspace")
                 .Replace("/* SCENE_STYLE */",Resource("SceneTools","css"))
                 .Replace("/* SCENE_LOGIC */",Resource("SceneTools","js"))
-                .Replace("/* BOARD_STYLE */",Resource("Board","css"))
-                .Replace("/* APP_LOGIC */",Resource("Workspace","js").Replace("/* BOARD */",Resource("Formats","js")+"\n"+Resource("Board","js"))));
+                .Replace("/* BOARD_STYLE */",Resource("Board","css")+"\n"+Resource("Inbox","css")+"\n"+Resource("Explorer","css")+"\n"+Resource("WorkLinks","css"))
+                .Replace("/* APP_LOGIC */",Resource("Workspace","js").Replace("/* INBOX */",Resource("Inbox","js")+"\n"+Resource("Collab","js")).Replace("/* BOARD */",Resource("Formats","js")+"\n"+Resource("Board","js")+"\n"+Resource("Explorer","js")+"\n"+Resource("Keys","js")+"\n"+Resource("WorkLinks","js"))));
         }catch(Exception ex){
             if(test)WriteResult("ERROR "+ex);
             else MessageBox.Show(this,ex.Message,"Nexus Studio 启动失败",MessageBoxButtons.OK,MessageBoxIcon.Error);
@@ -153,7 +175,9 @@ internal sealed partial class MainWindow:Form {
             using var doc=JsonDocument.Parse(e.WebMessageAsJson);
             var a=doc.RootElement;
             id=a.GetProperty("id").GetInt32();
-            var result=await Dispatch(a.S("cmd"),a.GetProperty("args"));
+            var cmd=a.S("cmd");
+            var dropped=(cmd is "dropFiles" or "replyDrop" or "dropRoots")?e.AdditionalObjects.OfType<CoreWebView2File>().Select(f=>f.Path).ToArray():null;
+            var result=await Dispatch(cmd,a.GetProperty("args"),dropped);
             Reply(new{id,ok=true,result});
         }catch(Exception ex){Reply(new{id,ok=false,error=ex is OperationCanceledException?"已切换目录":ex.Message});}
     }
@@ -172,16 +196,28 @@ internal sealed partial class MainWindow:Form {
         ".docx" or ".xlsx" or ".pptx" or ".csv" or ".mp4" or ".mov" or ".avi" or ".mkv" or ".wmv" or ".wav" or ".mp3" or
         ".cpp" or ".h" or ".cs" or ".json" or ".ini" => true, _=>false
     };
-    async Task<object?> Dispatch(string cmd,JsonElement a){
+    async Task<object?> Dispatch(string cmd,JsonElement a,string[]? dropped=null){
         var path=a.S("path");
-        if(test&&(cmd is "open" or "explorer" or "copyPath" or "addRoot" or "import" or "send" or "history" or "chat" or "dataDir"))throw new InvalidOperationException("自测不操作外部应用");
+        if(test&&(cmd is "replyPick" or "reference" or "open" or "explorer" or "copyFile" or "copyPath" or "addRoot" or "import" or "send" or "history" or "chat" or "dataDir"))throw new InvalidOperationException("自测不操作外部应用");
         switch(cmd){
             case "titlebar":{
                 int dark=a.B("dark")?1:0;
                 DwmSetWindowAttribute(Handle,20,ref dark,sizeof(int));
                 return true;
             }
-            case "init":return new{snapshot=ws.Snapshot(),test,samples};
+            case "init":return new{snapshot=ws.Snapshot(),test,samples,update=updates.Info};
+            case "updateReady":
+            case "checkUpdate":
+            case "downloadUpdate":
+                if(test||samples!=null)return false;
+                if(cmd=="updateReady"){
+                    if(updateReady)return false;
+                    updateReady=true;
+                    Updater.Confirm();
+                    if(!ws.State.CheckUpdates)return true;
+                }
+                _=updates.Run(cmd=="downloadUpdate",cmd=="updateReady"&&ws.State.InstallUpdates,()=>Reply(new{update=updates.Info}));
+                return true;
             case "demo":return Resource(a.S("page")=="light"?"Lighting":"Graph");
             case "layout":ws.SaveLayout(a);return true;
             case "note":ws.Note(path,a.S("value"));break;
@@ -196,7 +232,11 @@ internal sealed partial class MainWindow:Form {
                 break;
             }
             case "readPane":return await ReadPane(a,path);
-            case "stopPane":if(jobs.TryGetValue(a.S("slot"),out var job))job.Cancel();break;
+            case "wordExcerpt":{
+                var source=ws.Check(path);
+                return await Task.Run(()=>WordExcerpt(source));
+            }
+            case "stopPane":if(jobs.TryGetValue(a.S("slot"),out var paneJob))paneJob.Cancel();break;
             case "preview":return await Task.Run(()=>ws.Preview(path,int.TryParse(a.S("page"),out int n)?n:0,a.B("thumb")));
             case "stream":{
                 var url=MediaOrigin+Guid.NewGuid().ToString("N");
@@ -204,38 +244,133 @@ internal sealed partial class MainWindow:Form {
                 return url;
             }
             case "release":Release(a.S("url"));break;
-            case "tree":return await Task.Run(()=>ws.List(path,"",false,true,CancellationToken.None));
+            case "tree":return await Task.Run(()=>ws.List(path,"",false,false,CancellationToken.None));
             case "list":{
                 pendingList?.Cancel();
                 using var task=new CancellationTokenSource();pendingList=task;
                 try{
                     var dir=await Task.Run(()=>ws.List(path,a.S("q").Trim(),a.B("deep"),false,task.Token));
-                    if(!task.IsCancellationRequested)ws.Visit(dir.Path);
+                    if(!task.IsCancellationRequested){ws.Visit(dir.Path);WatchFolder(dir.Path,a.B("deep")&&a.S("q").Length>0);}
                     return dir;
                 }finally{if(pendingList==task)pendingList=null;}
             }
-            case "addRoot":{
-                using var picker=new FolderBrowserDialog{Description="添加常用工作目录",UseDescriptionForTitle=true,ShowNewFolderButton=true};
-                if(picker.ShowDialog(this)!=DialogResult.OK)return null;
-                ws.AddRoot(picker.SelectedPath);
-                return new{path=picker.SelectedPath,snapshot=ws.Snapshot()};
+            case "addRoot":
+            case "dropRoots":
+            case "rootPath":{
+                string[] selected;
+                if(cmd=="dropRoots")selected=dropped??[];
+                else if(cmd=="rootPath")selected=[path];
+                else{
+                    await Task.Yield();
+                    using var picker=new FolderBrowserDialog{Description="添加到工作目录（可多选）",UseDescriptionForTitle=true,Multiselect=true,ShowNewFolderButton=true};
+                    if(picker.ShowDialog(this)!=DialogResult.OK)return null;
+                    selected=picker.SelectedPaths;
+                }
+                if(test&&selected.Any(p=>!Path.GetFullPath(p).StartsWith(Directory.GetParent(data)!.FullName+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase)))
+                    throw new IOException("仅允许添加自测目录");
+                var count=ws.State.Extra.Count;
+                var added=ws.AddRoots(selected);
+                return new{path=added[0],added=ws.State.Extra.Count-count,snapshot=ws.Snapshot()};
             }
             case "removeRoot":ws.RemoveRoot(path);break;
             case "classify":return Directory.Exists(ws.Check(path)); case "pin":ws.Pin(path);break;
-            case "newDir":return ws.NewDirectory(path,a.S("name"));
-            case "rename":return ws.Rename(path,a.S("name"));
+            case "newDir":{
+                if(copying)throw new IOException("请等待文件复制完成");
+                var created=ws.NewDirectory(path,a.S("name"),a.S("suffix"));
+                ws.RecordAdded([created],"新建");
+                return created;
+            }
+            case "saveMarkdown":return ws.Markdown(path,a.S("text"),a.S("revision"));
+            case "rename":
+            case "move":
+                if(copying)throw new IOException("请等待文件复制完成");
+                return ws.EditPath(path,a.S(cmd=="move"?"dest":"name"),cmd=="move",a.S("group"));
+            case "undoFiles":
+                if(copying)throw new IOException("请等待文件复制完成");
+                return ws.UndoFiles(a.GetProperty("drafts").Deserialize<string[]>()??[]);
+            case "workTask":ws.SaveWorkTask(a);break;
+            case "deleteWorkTask":ws.DeleteWorkTask(a.S("id"));break;
+            case "workLinks":ws.EditWorkLinks(a);break;
+            case "cancelSize":sizeJob?.Cancel();return true;
+            case "folderDate":return new DateTimeOffset(Directory.GetLastWriteTimeUtc(ws.Check(path,true))).ToUnixTimeMilliseconds();
+            case "folderSize":{
+                sizeJob?.Cancel();
+                using var job=new CancellationTokenSource();sizeJob=job;
+                try{
+                    var dir=ws.Check(path,true);
+                    return await Task.Run(()=>Workspace.Measure(dir,job.Token));
+                }finally{if(sizeJob==job)sizeJob=null;}
+            }
+            case "copyMany":{
+                if(test)throw new IOException("自测不修改剪贴板");
+                var list=new System.Collections.Specialized.StringCollection();
+                foreach(var item in a.GetProperty("paths").EnumerateArray())list.Add(ws.RegularFile(item.GetString()!));
+                Clipboard.SetFileDropList(list);
+                return true;
+            }
+            case "copyFile":{
+                var files=new System.Collections.Specialized.StringCollection{ws.RegularFile(path)};
+                Clipboard.SetFileDropList(files);
+                return true;
+            }
+            case "removalKey":
+                return ws.RemovalKey(path,a.B("folder"));
+            case "recycle":
+            case "permanentDelete":{
+                if(copying)throw new IOException("请等待文件复制完成");
+                if(test&&!TestRoots.Any(root=>Path.GetFullPath(path).StartsWith(root+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase)))
+                    throw new IOException("自测仅操作独立临时目录");
+                if(cmd=="permanentDelete"&&!a.B("confirmed"))throw new IOException("需要确认永久删除");
+                return ws.RemoveEntry(path,a.B("folder"),a.S("group"),cmd=="permanentDelete",a.S("key"));
+            }
+            case "dropFiles":
+            case "pasteFiles":
+            case "copyInto":
             case "import":{
                 if(copying)throw new IOException("已有文件复制任务");
                 var dest=ws.Check(path,true);
-                using var picker=new OpenFileDialog{Title="选择要复制到 "+dest+" 的文件",CheckFileExists=true,Multiselect=true,RestoreDirectory=true,DereferenceLinks=false};
-                if(picker.ShowDialog(this)!=DialogResult.OK)return null;
-                var files=picker.FileNames;
-                if(MessageBox.Show(this,"将 "+files.Length+" 个文件复制到\n"+dest+"\n\n原件不动，重名文件自动编号。","确认添加文件",MessageBoxButtons.OKCancel,MessageBoxIcon.Information)!=DialogResult.OK)return null;
+                string[] files;
+                if(cmd=="pasteFiles"){
+                    var clipboard=test?testClipboard:Clipboard.GetDataObject();
+                    files=clipboard?.GetData(DataFormats.FileDrop) as string[]??[];
+                }
+                else if(cmd=="dropFiles")files=dropped??[];
+                else if(cmd=="copyInto"){
+                    var source=a.GetProperty("source");
+                    files=source.ValueKind==JsonValueKind.Array
+                        ?source.EnumerateArray().Select(item=>ws.RegularFile(item.GetString()!)).ToArray()
+                        :[ws.RegularFile(a.S("source"))];
+                }
+                else{
+                    using var picker=new OpenFileDialog{Title="选择要复制到 "+dest+" 的文件",CheckFileExists=true,Multiselect=true,RestoreDirectory=true,DereferenceLinks=false};
+                    if(picker.ShowDialog(this)!=DialogResult.OK)return null;
+                    files=picker.FileNames;
+                    if(MessageBox.Show(this,"将 "+files.Length+" 个文件复制到\n"+dest+"\n\n原件不动，重名文件自动编号。","确认添加文件",MessageBoxButtons.OKCancel,MessageBoxIcon.Information)!=DialogResult.OK)return null;
+                }
+                if(files.Length==0)throw new IOException(cmd=="pasteFiles"?"剪贴板中没有可粘贴的文件":"请拖入本机普通文件");
                 copying=true;
-                try{return await Task.Run(()=>ws.Import(dest,files));}finally{copying=false;}
+                try{
+                    var result=await Task.Run(()=>ws.Import(dest,files));
+                    ws.RecordAdded(result.Done.Select(name=>Path.Combine(dest,name)),"复制");
+                    return result;
+                }finally{copying=false;}
             }
             case "copyPath":Clipboard.SetText(ws.Check(path));return true;
             case "dataDir":Explorer(data,false);return true;
+            case "reference":{
+                if(!Uri.TryCreate(a.S("url"),UriKind.Absolute,out var uri)||uri.UserInfo!="")
+                    throw new IOException("无效链接");
+                if(uri.Scheme is "https" or "http"){
+                    Process.Start(new ProcessStartInfo(uri.AbsoluteUri){UseShellExecute=true,Verb="open"})?.Dispose();
+                    return true;
+                }
+                if(!uri.IsFile||uri.Host!=""||!System.Text.RegularExpressions.Regex.IsMatch(uri.LocalPath,@"^[a-zA-Z]:[\\/]")||uri.LocalPath.IndexOf(':',2)>=0)
+                    throw new IOException("仅支持本机文件或网页链接");
+                var local=Path.GetFullPath(uri.LocalPath);
+                if(!Path.Exists(local))throw new IOException("本机路径不存在");
+                Explorer(local,true);
+                return true;
+            }
             case "open":
             case "explorer":{
                 var p=ws.Check(path);
@@ -248,12 +383,20 @@ internal sealed partial class MainWindow:Form {
             }
             case "todo":ws.SaveTodo(a);break;
             case "deleteTodo":ws.DeleteTodo(a.S("id"));break;
-            case "seen":ws.MarkSeen(a.S("id"),a.B("read"));break;
+            case "organize":ws.Organize(a.S("key"),a.S("version"),a.S("action"));break;
+            case "replyPick":{
+                using var picker=new OpenFileDialog{Multiselect=true,Title="引用本机文件路径",DereferenceLinks=false,RestoreDirectory=true};
+                return picker.ShowDialog(this)==DialogResult.OK?ReplyPaths(picker.FileNames):Array.Empty<string>();
+            }
+            case "replyDrop":return ReplyPaths(dropped??[]);
+            case "replyImage":return SaveReplyImage(a.S("png"));
+            case "delivery":return await Task.Run(()=>DeliveryPreview(a.S("url")));
+            case "seen":ws.MarkSeen(a.TryGetProperty("ids",out var ids)?ids.Deserialize<string[]>()??[]:[a.S("id")],a.B("read"));break;
             case "sync":return await inbox.Refresh();
             case "bots":return await inbox.Bots();
             case "settings":ws.Settings(a);break;
             case "history":return await inbox.History(a.S("id"),a.S("sid"));
-            case "send":return await inbox.Send(this,a.S("id"),a.S("sid"),a.S("text"));
+            case "send":return await inbox.Send(this,a.S("id"),a.S("sid"),a.S("text"),a.B("steer"));
             case "chat":await inbox.ShowChat(a.S("id"));return true;
             default:throw new ArgumentException("未知操作");
         }
