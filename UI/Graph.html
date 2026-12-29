@@ -46,10 +46,10 @@ main .head{background:#161925;padding:0 12px}.tools{gap:3px}.tools .i{width:28px
 #app.leftOff #layout{grid-template-columns:0 minmax(0,1fr) var(--right)}#app.rightOff #layout{grid-template-columns:var(--left) minmax(0,1fr) 0}#app.rightOff.leftOff #layout{grid-template-columns:0 minmax(0,1fr) 0}#app.leftOff aside,#app.rightOff section{display:none}main{grid-column:2}section{grid-column:3}#showLeft,#showRight{display:none}#app.leftOff #showLeft,#app.rightOff #showRight{display:inline-flex}
 #app.narrow .mark{width:auto}#app.narrow .mark small,#app.narrow #sample .hint{display:none}#app.narrow nav{gap:10px}#app.narrow #info .unit{padding:13px}#app.narrow #legend{gap:12px}#app.narrow #legend small{display:none}
 .filled .ico{fill:#ffc16e;stroke:#ffc16e}.rel.glint{background:#9f85ff17}.logobox{width:33px;height:33px}
-header{height:51px}.mark{display:none}#app{border-radius:0}#app .status{height:28px}html,body{overflow:hidden}#app .head{height:47px}#app.narrow .node .nodeTop{padding:0 10px}</style></head><body><div id="app">
+header{height:51px}.mark{display:none}#app{border-radius:0}#app .status{height:28px}html,body{overflow:hidden}#app .head{height:47px}#app.narrow .node .nodeTop{padding:0 10px}/* BLUEPRINT_STYLE */</style></head><body><div id="app">
 <header><div class="mark"><svg class="logobox" viewBox="0 0 40 40"><defs><linearGradient id="lg" x1="0" y1="0" x2=".8" y2="1"><stop stop-color="#e1d8ff"/><stop offset="1" stop-color="#8871fe"/></linearGradient></defs><path d="M6 30 19 6 34 29 6 30Z" fill="none" stroke="url(#lg)" stroke-width="3.5" stroke-linejoin="round"/><path d="m6 30 14-9 14 8M20 21 19 6" stroke="#9f95ff" fill="none" stroke-width="2"/><g fill="#c8b9ff" stroke="#171b27" stroke-width="2"><circle cx="19" cy="6" r="6"/><circle cx="6" cy="30" r="6"/><circle cx="34" cy="29" r="6"/><circle cx="20" cy="21" r="4"/></g></svg><h1>关系图谱</h1><small>NEXUS</small></div>
 <nav><button id="mode0" data-icon="ref">引用网络</button><button id="mode1" data-icon="code">C++ 结构</button><button id="mode2" data-icon="bp">蓝图逻辑</button><button id="mode3" data-icon="impact">影响分析</button></nav>
-<div class="grow"></div><button id="find" data-icon="search"><span class="grow cut">搜索类、函数、蓝图…</span><kbd>Ctrl K</kbd></button><span class="vl"></span><button id="sample"><i class="dot"></i><span class="hint">示例索引</span></button><button id="help" class="i" title="操作说明" data-icon="tip"></button></header>
+<div class="grow"></div><button id="openUE" class="soft" data-icon="folder" title="选择本机 .uproject，只读分析">打开 UE 工程</button><button id="rescan" class="i" title="重新分析工程" data-icon="reset" hidden></button><button id="find" data-icon="search"><span class="grow cut">搜索类、函数、蓝图…</span><kbd>Ctrl K</kbd></button><span class="vl"></span><button id="sample"><i class="dot"></i><span class="hint">示例索引</span></button><button id="help" class="i" title="操作说明" data-icon="tip"></button></header>
 <div id="layout">
 <aside><div class="head"><h2>项目浏览</h2><button class="i" id="hideLeft" title="收起项目导航" data-icon="side"></button></div>
 <div style="padding:14px 12px 4px"><button class="project" id="project"><span class="p" data-icon="cube"></span><span class="grow cut"><b>湖畔美术馆</b><br><small class="mono">LakesideGallery</small></span><span data-icon="down"></span></button></div>
@@ -59,8 +59,9 @@ header{height:51px}.mark{display:none}#app{border-radius:0}#app .status{height:2
 <div id="surface"><div id="stage"><div id="world"></div></div><div id="hud"></div><div id="mag">
 <button class="i" id="minus" title="缩小" data-icon="minus"></button><button id="pct" title="重置缩放" class="mono">100%</button><button class="i" id="plus" title="放大" data-icon="plus"></button><span class="vl"></span><button class="i" id="fit" title="适应画布" data-icon="focus"></button></div><div id="map" title="点击小地图定位"></div></div><div id="legend"></div></main>
 <section><div class="head"><h2 id="ititle">节点详情</h2><div class="tools"><button id="fav" class="i" title="收藏节点" data-icon="fav"></button><button id="hideRight" class="i" title="收起详情" data-icon="right"></button></div></div><div id="info"></div></section></div>
-<div class="status"><div class="row"><span data-icon="monitor"></span>离线交互样稿<span class="vl"></span>未读取真实工程</div><div class="row" id="stats"></div><div class="row">单击查看详情<span class="vl"></span>双击聚焦<span class="vl"></span>滚轮缩放</div></div>
-<div id="pop"><div id="dialog" role="dialog" aria-modal="true"></div></div><div id="toast"></div></div><script>
+<div class="status"><div class="row" id="sourceState"><span data-icon="monitor"></span>离线交互样稿<span class="vl"></span>未读取真实工程</div><div class="row" id="stats"></div><div class="row">单击查看详情<span class="vl"></span>双击聚焦<span class="vl"></span>滚轮缩放</div></div>
+<div id="progress" class="row" hidden><span class="dot"></span><span id="progressText"></span><button class="soft" id="stopScan">取消</button></div>
+<div id="bpView" hidden></div><div id="pop"><div id="dialog" role="dialog" aria-modal="true"></div></div><div id="toast"></div></div><script>
 
 const $=id=>document.getElementById(id),all=s=>Array.from(document.querySelectorAll(s)),paths={
 cube:'M12 2 21 7v10l-9 5-9-5V7z M3 7l9 5 9-5 M12 12v10 M7.5 4.5 16.5 9.5',
@@ -83,7 +84,7 @@ function addCss(s){let el=document.createElement('style');el.textContent=s;docum
 const T={bp:['bp','#79baff','蓝图类'],cc:['C++','#be9bff','C++ 类'],fn:['fn','#c5a5ff','函数'],ui:['layout','#f197cf','控件蓝图'],int:['flow','#55d5c4','接口'],map:['mountain','#68d9be','关卡'],seq:['video','#ffb978','序列'],aud:['sound','#ffb978','音频'],evt:['run','#ff878f','事件'],if:['split','#70c9f4','流程控制'],mod:['cube','#969fff','模块'],mesh:['cube','#e4b47d','网格体'],mat:['grid','#db96f6','材质']};
 const K=[
 ['继承','#ba9aff'],['调用','#68b8ff'],['引用','#ffb370'],['接口','#5fd9c9'],['声明','#9eafff'],['执行','#8fcaff'],['数据','#62d8c2'],['回调','#c1a1ff'],['直接依赖','#faac67'],['间接依赖','#b799ff'],['可能关联','#9fabcb'],['分支','#ffb271']];
-const raw={
+const demoRaw={
 door:['BP_GalleryDoor','bp','展厅自动门','/Game/Blueprints/Doors/BP_GalleryDoor','接收交互请求，检查门锁状态，再触发开门动画和音效。'],
 base:['AInteractiveDoor','cc','交互门基类','Source/Gallery/InteractiveDoor.h:14','处理开关状态和门的事件通知。'],
 actor:['AActor','cc','引擎基类','Engine/Source/Runtime/Engine/Actor.h','示例只收录项目用到的引擎类型。'],
@@ -108,10 +109,10 @@ e2:['Show Door Hint','ui','显示锁定提示','BP_GalleryDoor  /  EventGraph  /
 e3:['Play Sequence','seq','播放开门动画','BP_GalleryDoor  /  EventGraph  /  N04','播放 LS_DoorOpen。'],
 e4:['Play Sound 2D','aud','播放滑轨音效','BP_GalleryDoor  /  EventGraph  /  N05','播放 SFX_DoorSlide。']
 };
-const allIds=Object.keys(raw),ids=allIds.filter(x=>!/^e\d/.test(x));
-function item(id){let [name,type,desc,path,text]=raw[id],[icon,c,kind]=T[type];return {name,type,desc,path,text,icon,c,kind}}
+let raw=demoRaw,allIds=Object.keys(raw),ids=allIds.filter(x=>!/^e\d/.test(x));
+function item(id){let [name,type,desc,path,text]=raw[id],[icon,c,kind]=T[type];return {name:safe(name),type,desc:safe(desc),path:safe(path),text:safe(text),icon,c,kind}}
 const ico=(id,lg=false)=>badge(item(id).icon,item(id).c,lg);
-const links=[
+const demoLinks=[
 ['level','door',2,'放置','L_Lakeside · PersistentLevel','BP_GalleryDoor_01 的实例类型为 BP_GalleryDoor。'],
 ['trigger','door',1,'触发','BP_EntryTrigger · OnBeginOverlap','TargetDoor 为 BP_GalleryDoor 类型，向其发出 Interact 请求。'],
 ['player','door',10,'可能调用','BP_Visitor · IA_Interact','漫游角色通过 BPI_Interact 发送消息。实际接收对象由检测结果决定，仍需运行时确认。'],
@@ -138,37 +139,320 @@ const links=[
 ];
 const bpLinks=[['e0','e1',5,'执行'],['can','e1',6,'条件'],['e1','open',5,'True'],['e1','e2',11,'False'],['open','event',7,'广播'],['event','e3',5,'执行'],['e3','e4',5,'执行']];
 const dataCpp={base:[14,'class AInteractiveDoor : public AActor\n{\npublic:\n    bool CanOpen() const;\n\n    void OpenDoor();\n\n    void CloseDoor();\n\n    // 打开后通知已绑定的蓝图\n    FDoorOpened OnDoorOpened;\n};'],open:[38,'void AInteractiveDoor::OpenDoor()\n{\n    if (!bIsOpen)\n    {\n        bIsOpen = true;\n        OnDoorOpened.Broadcast();\n    }\n}'],can:[27,'bool AInteractiveDoor::CanOpen() const\n{\n    return !bLocked && !bIsOpen;\n}'],close:[52,'void AInteractiveDoor::CloseDoor()\n{\n    bIsOpen = false;\n}'],ctrl:[79,'if (ActiveDoor && bAtEntrance)\n{\n    ActiveDoor->OpenDoor();\n}'],event:[24,'FDoorOpened OnDoorOpened;']};
-const inL=id=>links.filter(e=>e[1]===id),outL=id=>links.filter(e=>e[0]===id),related=id=>[...inL(id),...outL(id)];
-const dirs=[['Source','code',['base','ctrl'],[['成员函数与事件','code',['can','open','close','event']]]],['Blueprints','bp',['door','player','trigger','mode','inter']],['Maps','mountain',['level','world']],['UI · 序列 · 音频','stack',['widget','seq','sfx']]];
+let links=demoLinks,live=null,lastIndex=null,adjacentPage=0,pageCount=1,impactTree=[];
+const inL=id=>live?live.incoming.get(id):links.filter(e=>e[1]===id);
+const outL=id=>live?live.outgoing.get(id):links.filter(e=>e[0]===id);
+const related=id=>[...inL(id),...outL(id)];
+const dirs=[['Source','code',['gallery','actor','base','ctrl'],[['成员函数与事件','code',['can','open','close','event']]]],['Blueprints','bp',['door','player','trigger','mode','inter']],['Maps','mountain',['level','world']],['UI · 序列 · 音频','stack',['widget','seq','sfx']]];
 let expanded=false;let mode=0,root='door',sel='door',activeEdge=null,trail=[],future=[],folded=new Set(['成员函数与事件','UI · 序列 · 音频']),stars=new Set(['door','open']),favorites=false,hidden=new Set(),positions={},edges=[],colors=[],W=990,H=660,z=1,px=0,py=0,route=null,depth=2,focusState=null;
-const names=['引用网络','C++ 结构','蓝图逻辑','影响分析'],cppIds=['base','open','can','close','actor','gallery','event','door'],bpIds=['e0','e1','can','open','event','e2','e3','e4'];
-const state=()=>({mode,root,sel,route:copy(route),depth,expanded,hide:[...hidden],z,px,py});
+const names=['引用网络','C++ 结构','蓝图逻辑','影响分析'],cppIds=['ctrl','base','open','can','close','actor','gallery','event','door'],bpIds=['e0','e1','can','open','event','e2','e3','e4'];
+const state=()=>({mode,root,sel,adjacentPage,route,depth,expanded,hide:[...hidden],z,px,py});
 function remember(){trail.push(state());if(trail.length>50)trail.shift();future=[]}
-function restore(from,to){if(!from.length)return;to.push(state());let s=from.pop();mode=s.mode;root=s.root;sel=s.sel;expanded=s.expanded;depth=s.depth;route=s.route;hidden=new Set(s.hide);z=s.z;px=s.px;py=s.py;activeEdge=null;render()}
-function go(m,id,track=true){if(track)remember();mode=m;activeEdge=null;route=null;hidden.clear();if(m===0||m===3){root=ids.includes(id)?id:'door';sel=root}else{root=m===1?'base':'e1';sel=(m===1?cppIds:bpIds).includes(id)?id:root}z=1;px=py=0;render()}
+function restore(from,to){if(!from.length)return;to.push(state());let s=from.pop();mode=s.mode;adjacentPage=s.adjacentPage;root=s.root;sel=s.sel;expanded=s.expanded;depth=s.depth;route=s.route;hidden=new Set(s.hide);z=s.z;px=s.px;py=s.py;activeEdge=null;render()}
+function go(m,id,track=true){if(track)remember();mode=m;activeEdge=null;route=null;adjacentPage=0;hidden.clear();if(live){root=sel=id}else if(m===0||m===3){root=ids.includes(id)?id:'door';sel=root}else{root=m===1?'base':'e1';sel=(m===1?cppIds:bpIds).includes(id)?id:root}z=1;px=py=0;render()}
 function choose(id,center=false){hover(null);
- if(center||!positions[id]){if(/^e\d/.test(id))go(2,id);else go(0,id);return}
+ if(center||!positions[id]){if(live)go(mode===1&&raw[id][1]==='code'?1:mode===2&&raw[id][1]==='bp'?2:0,id);else if(/^e\d/.test(id))go(2,id);else go(0,id);return}
  sel=id;activeEdge=null;highlight();tree();inspector()
 }
 function treeRow(id,level=0){
- let d=item(id);return '<button data-id="'+id+'" class="treeItem '+(id===sel?'on':'')+'" title="'+d.name+'" style="padding-left:'+(14+level*13)+'px">'+(level?'<i class="branch"></i>':'')+ico(id)+'<span class="cut grow">'+d.name+'</span></button>'
+ let d=item(id);return '<button data-id="'+id+'" class="treeItem '+(id===sel?'on':'')+'" title="'+(live?d.path:d.name)+'" style="padding-left:'+(14+level*13)+'px">'+(level?'<i class="branch"></i>':'')+ico(id)+'<span class="cut grow">'+d.name+'</span></button>'
 }
 function folder([n,icon,list,sub],idx,level=0){
  let opened=!folded.has(n);return '<button class="treeItem folder" data-folder="'+n+'" style="padding-left:'+(5+level*14)+'px">'+ic(opened?'down':'next')+'<span class="dim">'+ic(icon)+'</span><span class="grow cut">'+n+'</span><span class="xs dim">'+list.length+'</span></button>'+(opened?list.map(x=>treeRow(x,level+1)+(x==='base'?folder(sub[0],0,1):'')).join(''):'')
 }
 function tree(){
  let scroll=$('tree').scrollTop;
- html('tree',favorites?([...stars].map(x=>treeRow(x)).join('')||'<p class="unit dim">点击详情区的星标收藏节点。</p>'):dirs.map(d=>folder(d)).join(''));
+ html('tree',favorites?([...stars].map(x=>treeRow(x)).join('')||'<p class="unit dim">点击详情区的星标收藏节点。</p>'):live?projectTree():dirs.map(d=>folder(d)).join(''));
  $('tree').scrollTop=scroll;$('treeTab').classList.toggle('active',!favorites);$('favTab').classList.toggle('active',favorites);
  all('#tree [data-folder]').forEach(b=>b.onclick=()=>{let n=b.dataset.folder;folded.has(n)?folded.delete(n):folded.add(n);tree()});
  all('#tree [data-id]').forEach(b=>b.onclick=()=>{if(compact){side('left',true);side('right',false)}choose(b.dataset.id,true)});
+ if(live){
+   all('#tree [data-all]').forEach(b=>b.onclick=()=>search(b.dataset.all));
+   html('leftFoot','<button class="soft" id="indexSummary">'+ic('list')+'索引概览 · '+ids.length+' 个文件</button>');
+   action('indexSummary',projectInfo);return
+ }
  html('leftFoot','<div class="bt"><span class="dim sm">快捷定位</span><kbd>/</kbd></div><button id="default" style="margin-top:7px;padding-left:0;color:#c1b3ff" class="sm">'+ic('target')+'回到入口自动门</button>');
  action('default',()=>go(0,'door'))
 }
+// UE indexes use local numeric node ids. File names and evidence stay plain text
+// until the final HTML boundary. Never send paths from the frame to the host.
+Object.assign(T,{code:['code','#ba9aff','C++'],asset:['cube','#ffb978','资产']});
+const relTypes={
+ include:['包含','#8cb8ff','#include'],inherits:['继承','#ba9aff','类型声明'],
+ defines:['实现','#cb9bff','成员函数定义'],parent:['父类','#5fd9c9','ParentClass'],
+ native:['原生基类','#62d8c2','NativeParentClass'],import:['包导入','#ffb370','ImportMap'],
+ soft:['软引用','#82c9ff','SoftPackageReferences'],class:['资产类型','#73d9bd','AssetClassPath'],literal:['路径线索','#9fabcb','源码中的路径字面量']
+};
+const typeKeys=Object.keys(relTypes);
+for(const type of typeKeys)K.push(relTypes[type]);
+const uncertain=e=>e[2]===10||e[2]===12+typeKeys.indexOf('literal');
+const demoStars=stars,projectStars=new Set();
+const projectGroups=[['bp','蓝图'],['code','C++ 源码'],['map','关卡'],['asset','其他资产']];
+const demoProject=$('project').innerHTML,demoStatus=$('sourceState').innerHTML;
+const requestUE=ue=>parent.postMessage({ue},'*');
+$('openUE').hidden=parent===window;
+action('openUE',()=>requestUE('open'));
+action('rescan',()=>requestUE('refresh'));
+action('stopScan',()=>requestUE('cancel'));
+function requestCode(id,line=1){
+ parent.postMessage({ue:'excerpt',index:live.id,node:Number(id.slice(1)),line},'*')
+}
+function openInCode(node,line){
+ if(parent!==window&&live?.nodes[node]?.type==='code')
+   parent.postMessage({ue:'vscode',index:live.id,node,line},'*')
+}
+function editorButton(id){
+ return '<button id="'+id+'" class="soft" title="在 VS Code 打开整个 UE 工程并定位到所选行">'+ic('code')+'在 VS Code 打开</button>'
+}
+function codeTargets(id){
+ const node=live.nodes[Number(id.slice(1))];
+ const lines=new Map([[node.preferredLine,'默认位置']]);
+ for(const e of outL(id))if(e[6])lines.set(e[6],e[3]+' · '+raw[e[1]][0]);
+ for(const d of node.declarations||[])lines.set(d.line,d.name);
+ const context=sel!==root?[
+   ...inL(id).filter(e=>e[0]===root&&e[7]).map(e=>e[7]),
+   ...outL(id).filter(e=>e[1]===root&&e[6]).map(e=>e[6])
+ ]:[];
+ const selected=context.length===1?context[0]:node.preferredLine;
+ for(const line of context)if(!lines.has(line))lines.set(line,'关联声明');
+ const options=[...lines].sort((a,b)=>a[0]-b[0]).map(([line,label])=>
+   '<option value="'+line+'"'+(line===selected?' selected':'')+'>第 '+line+' 行 · '+safe(label)+'</option>');
+ return options.length>1?'<select id="codeAt" aria-label="跳转到源码行">'+options.join('')+'</select>':
+   '<div class="mini">定位到第 '+selected+' 行</div>'
+}
+function showCode(data){
+ if(data.index!==live?.id)return;
+ modal('源码节选','<div class="bt codeHeading"><div class="mini">'+safe(data.name)+' · 第 '+data.line+' 行</div>'+editorButton('excerptVS')+'</div><pre>'+data.lines.map((value,i)=>{
+   const line=data.first+i;
+   return '<span class="codeLine '+(line===data.line?'marked':'')+'"><span class="ln">'+line+'</span>'+safe(value)+'</span>'
+ }).join('')+'</pre><small>只读 · 显示当前磁盘内容，文件修改后请重新分析。</small>');
+ action('excerptVS',()=>openInCode(data.node,data.line));
+ document.querySelector('#dialog .marked')?.scrollIntoView({block:'center'})
+}
+function scanEvent(message){
+ const busy=!!message.graphProgress;
+ $('progress').hidden=!busy;
+ $('rescan').disabled=$('openUE').disabled=busy;
+ if(busy){$('progressText').textContent=message.graphProgress;return}
+ if(message.graphError){
+   modal('工程分析与定位','<p>'+safe(message.graphError)+'</p><button class="soft" id="ack">知道了</button>');
+   action('ack',closePop);return
+ }
+ if(message.graphResult){
+   const data=message.graphResult;
+   const same=lastIndex?.projectPath===data.projectPath;
+   const path=same&&live?raw[sel][3]:null;
+   if(!same){projectStars.clear();if(live)stars.clear()}
+   lastIndex=data;
+   activateIndex(data,path,message.showCode||same&&mode===1);
+   if(parent!==window)parent.postMessage({ue:'graphShown',index:data.id},'*');
+   note('已索引 '+ids.length+' 个文件 · '+links.length+' 条关系'+(live.warningCount?' · '+live.warningCount+' 条提示':''))
+ }
+}
+function activateIndex(data,path,showCode=false){
+ blueprint?.close();
+ closePop();$('toast').style.opacity=0;
+ if(live){
+   projectStars.clear();
+   for(const id of stars)projectStars.add(raw[id][3])
+ }
+ live=data;trail=[];future=[];favorites=false;expanded=false;depth=2;
+ app.classList.toggle('local',!!live);
+ $('rescan').hidden=!live||parent===window;
+ names[1]=live?'C++ 依赖':'C++ 结构';names[2]=live?'蓝图依赖':'蓝图逻辑';
+ for(let i=1;i<=2;i++)$('mode'+i).lastChild.textContent=names[i];
+ $('find').querySelector('span').textContent=live?'搜索文件、类名、路径…':'搜索类、函数、蓝图…';
+ $('treeTab').textContent=live?'按类型':'文件目录';
+ const issues=live?live.warningCount+live.unresolved:0;
+ $('sample').querySelector('span').textContent=live?(issues?'索引提示 '+issues:'索引概览'):'示例索引';
+ $('sample').querySelector('i').style.background=issues?'var(--orange)':'var(--aqua)';
+ if(!live){
+   raw=demoRaw;allIds=Object.keys(raw);ids=allIds.filter(x=>!/^e\d/.test(x));links=demoLinks;
+   stars=demoStars;folded=new Set(['成员函数与事件','UI · 序列 · 音频']);
+   $('project').title='示例索引';html('project',demoProject);html('sourceState',demoStatus);go(0,'door',false);return
+ }
+ raw=Object.create(null);
+ live.incoming=new Map();live.outgoing=new Map();
+ live.nodes.forEach((node,i)=>{
+   const id='u'+i;
+   raw[id]=[node.name,node.type,node.detail.split('\n')[0],node.path,node.detail];
+   live.incoming.set(id,[]);live.outgoing.set(id,[])
+ });
+ ids=allIds=Object.keys(raw);
+ stars=new Set(ids.filter(id=>projectStars.has(raw[id][3])));
+ links=live.links.map(({from,to,kind,line,why,declarationLine})=>{
+   const a='u'+from,b='u'+to,k=12+typeKeys.indexOf(kind);
+   const e=[a,b,k,K[k][0],raw[a][3]+(line?' · 第 '+line+' 行':''),K[k][2]+'  '+why,line,declarationLine];
+   live.outgoing.get(a).push(e);live.incoming.get(b).push(e);
+   return e
+ });
+ live.groups=projectGroups.map(([type,label])=>({type,label,list:ids.filter(id=>raw[id][1]===type)}));
+ const modules=new Map();
+ const code=live.groups.find(g=>g.type==='code').list;
+ live.sourceLines=0;live.pluginCount=0;
+ for(const id of code){
+   const n=live.nodes[Number(id.slice(1))],parts=n.path.split('/'),plugin=parts[0]==='Plugins';
+   const source=parts.findLastIndex(s=>s.toLowerCase()==='source');
+   const key=parts.slice(0,source+2).join('/');
+   if(!modules.has(key))modules.set(key,{key,label:parts.length>source+2?parts[source+1]:'Source',plugin,list:[],lines:0});
+   const group=modules.get(key);
+   group.list.push(id);group.lines+=n.lines||0;live.sourceLines+=n.lines||0;
+   if(plugin)live.pluginCount++
+ }
+ live.modules=[...modules.values()].sort((a,b)=>Number(a.plugin)-Number(b.plugin)||b.list.length-a.list.length);
+ live.search=new Map(ids.map(id=>{
+   const path=raw[id][3].replace(/^Content\//,'/Game/').replace(/\.(uasset|umap)$/i,'');
+   return [id,(raw[id].join(' ')+' '+T[raw[id][1]][2]+' '+path).toLowerCase()]
+ }));
+ const bp=live.groups[0].list;
+ let focus=null;
+ if(showCode&&code.length){
+   const main=code.filter(id=>raw[id][3].startsWith('Source/'));
+   const count=id=>inL(id).length+outL(id).length;
+   focus=(main.length?main:code).reduce((a,b)=>count(a)>=count(b)?a:b)
+ }
+ const start=ids.find(id=>raw[id][3]===path)||focus||bp.find(id=>inL(id).length&&outL(id).some(e=>raw[e[1]][1]==='code')&&outL(id).length<=6)
+   ||bp.find(id=>outL(id).length)||ids.find(id=>related(id).length)||ids[0];
+ folded=new Set(live.groups.filter(g=>g.type!==raw[start][1]).map(g=>g.label));
+ for(const group of live.modules)folded.add(group.key);
+ html('project',badge('cube','#ac9bff')+'<span class="grow cut"><b>'+safe(live.name)+'</b><br><small>本机工程 · 只读</small></span>'+ic('down'));
+ $('project').title=live.projectPath;
+ html('sourceState',ic('monitor')+(parent===window?'只读快照':'本机只读')+'<span class="vl"></span>'+ids.length+' 个文件 · '+links.length+' 条关系');
+ go(showCode&&raw[start][1]==='code'?1:0,start,false)
+}
+function codeSummary(){
+ const total=live.groups.find(g=>g.type==='code').list.length;
+ return '主工程 '+(total-live.pluginCount)+' · 插件 '+live.pluginCount+' · 共 '+live.sourceLines.toLocaleString('zh-CN')+' 行'
+}
+function projectTree(){
+ return live.groups.filter(g=>mode===1?g.type==='code':mode===2?g.type==='bp':true).map(({type,label,list})=>{
+   const open=!folded.has(label);
+   if(type==='code'&&list.length){
+     const header='<button class="treeItem folder" data-folder="'+label+'">'+ic(open?'down':'next')+ic('code')+'<span class="grow">'+label+'</span><span>'+list.length+'</span></button>';
+     if(!open)return header;
+     return header+'<div class="dim xs" style="line-height:1.8;padding:4px 12px 8px">'+codeSummary()+'</div>'+
+       live.modules.map(g=>{
+         const expanded=!folded.has(g.key);
+         return '<button class="treeItem folder" data-folder="'+safe(g.key)+'" title="'+safe(g.key)+' · '+g.lines.toLocaleString('zh-CN')+' 行">'+ic(expanded?'down':'next')+
+           '<span class="grow cut">'+safe(g.label)+'</span>'+(g.plugin?'<small class="p">插件</small>':'')+'<span class="dim xs">'+g.list.length+'</span></button>'+
+           (expanded?g.list.map(id=>treeRow(id,1)).join(''):'')
+       }).join('')+'<button class="p sm" data-all="code">查看全部 '+list.length+' 个源码文件</button>'
+   }
+   const shown=list.slice(0,40);
+   if(raw[sel][1]===type&&!shown.includes(sel))shown.unshift(sel);
+   return '<button class="treeItem folder" data-folder="'+label+'">'+ic(open?'down':'next')+ic(T[type][0])+'<span class="grow">'+label+'</span><span class="dim xs">'+list.length+'</span></button>'+
+     (open?shown.map(id=>treeRow(id,1)).join('')+(list.length>shown.length?'<button class="p sm" data-all="'+type+'">查看全部 '+list.length+' 项</button>':''):'')
+ }).join('')
+}
+function indexInfo(){
+ const totals=live.groups.map(g=>'<div><small>'+g.label+'</small><h2>'+g.list.length+'</h2></div>').join('');
+ modal('工程索引 · '+safe(live.name),
+   '<div class="mini">'+safe(live.projectPath)+'</div><div class="box bt">'+totals+'</div>'+
+   '<p>引擎标识 '+safe(live.engine||'未标注')+' · 已解析 '+live.parsed+' / '+live.packages+' 个资产包 · '+links.length+' 条关系。未在工程中匹配的 /Game 路径有 '+live.unresolved+' 处。</p>'+
+   '<p>C++ 文件 · '+codeSummary()+'（含注释和空行）</p>'+
+   '<p>范围为主工程与项目内插件的 Source 中的 C++ 和主工程 Content 中未 Cook 的 UE 资产包。源码按文本分析，不展开宏。点击蓝图详情中的「查看节点逻辑」追踪已保存的连线。</p>'+
+   (live.unresolved?'<details open><summary>未匹配的引用 · 显示前 '+live.missingLinks.length+' 条</summary><p class="sm">点击来源查看详情。未匹配可能由路径变更或索引范围引起，需回到 UE 核实。</p>'+
+     live.missingLinks.map(m=>'<button class="missingRef" data-source="'+m.from+'"><span>'+safe(live.nodes[m.from].path)+'</span><small>'+relTypes[m.kind][0]+' → '+safe(m.target)+'</small></button>').join('')+'</details>':'')+
+   (live.warningCount?'<details><summary>分析提示 '+live.warningCount+' 条 · 显示前 '+live.warnings.length+' 条</summary><div class="mini">'+live.warnings.map(safe).join('<br>')+'</div></details>':'')+
+   '<div class="row"><button class="primary" id="chooseUE">打开其他工程</button><button class="soft" id="demoIndex">查看内置示例</button></div>');
+ wire('source',i=>{closePop();go(0,'u'+i)});
+ $('chooseUE').hidden=parent===window;
+ action('chooseUE',()=>{closePop();requestUE('open')});
+ action('demoIndex',()=>activateIndex(null))
+}
+function switchMode(i){
+ if(!live)return go(i,i===0?(ids.includes(sel)?sel:'door'):i===1&&sel==='door'?'base':i===3&&!ids.includes(sel)?'door':sel);
+ if(i===0||i===3)return go(i,sel);
+ const group=live.groups.find(g=>g.type===(i===1?'code':'bp'));
+ if(!group.list.length)return note('当前索引没有可用的'+group.label+'文件');
+ folded.delete(group.label);favorites=false;
+ if(raw[sel][1]===group.type)return go(i,sel);
+ const neighbour=related(sel).flatMap(e=>e.slice(0,2)).find(id=>raw[id][1]===group.type);
+ if(neighbour)return go(i,neighbour);
+ search(group.type,id=>go(i,id))
+}
 function xy(id,x,y,w=224,h=88,central=false){positions[id]={x,y,w,h,central}}
+function liveLayout(){
+ // Keep parallel relations distinct, including mutual package references.
+ const allRelations=related(root);
+ colors=[...new Set(allRelations.map(e=>e[2]))].sort((a,b)=>a-b);
+ const visible=allRelations.filter(e=>!hidden.has(e[2]));
+ const groups=new Map();
+ for(const e of visible){
+   const other=e[0]===root?e[1]:e[0];
+   if(!groups.has(other))groups.set(other,[]);
+   groups.get(other).push(e)
+ }
+ const left=[],right=[];
+ for(const [id,list] of groups){
+   (list[0][0]===root?right:left).push(id)
+ }
+ const capacity=5;
+ pageCount=max(1,Math.ceil(max(left.length,right.length)/capacity));
+ adjacentPage=min(pageCount-1,adjacentPage);
+ const pageItems=list=>list.slice(adjacentPage*capacity,(adjacentPage+1)*capacity);
+ const l=pageItems(left).length,r=pageItems(right).length;
+ W=l&&r?1110:780;H=max(410,max(l,r)*112+8);
+ xy(root,l&&r?W/2:l?W-164:r?164:W/2,H/2,282,134,true);
+ function column(list,x){
+   const shown=pageItems(list),gap=min(150,(H-108)/max(1,shown.length-1));
+   shown.forEach((id,i)=>{
+     xy(id,x,H/2+(i-(shown.length-1)/2)*gap,258);
+     edges.push(...groups.get(id))
+   })
+ }
+ column(left,149);column(right,W-149);
+ if(!positions[sel])sel=root
+}
+function impactLayout(){
+ // At each hop prefer an established link to a path literal. Preserve evidence
+ // from the original (forward) edge while drawing arrows in the reverse direction.
+ const groups=[[root]],seen=new Set([root]),possible=new Set();
+ impactTree=[];
+ for(let i=1;i<=depth;i++){
+   const next=new Map();
+   for(const id of groups[i-1]){
+     for(const e of inL(id)){
+       const from=e[0];
+       if(seen.has(from))continue;
+       const kind=uncertain(e)||possible.has(id)?10:i===1?8:9;
+       if(!next.has(from)||next.get(from)[2]===10&&kind!==10)next.set(from,[id,from,kind,...e.slice(3)])
+     }
+   }
+   if(!next.size)break;
+   for(const [id,e] of next){
+     seen.add(id);if(e[2]===10)possible.add(id);impactTree.push(e)
+   }
+   groups.push([...next.keys()])
+ }
+ colors=[...new Set(impactTree.map(e=>e[2]))].sort((a,b)=>a-b);
+ const rows=[[root]],visible=new Set([root]);
+ for(let i=1;i<groups.length;i++){
+   const layer=impactTree.filter(e=>rows[i-1].includes(e[0])&&!hidden.has(e[2])).slice(0,5);
+   if(!layer.length)break;
+   rows.push(layer.map(e=>e[1]));
+   for(const e of layer){edges.push(e);visible.add(e[1])}
+ }
+ if(!visible.has(sel))sel=root;
+ W=max(780,rows.length*360-24);H=max(400,...rows.map(g=>g.length*109+16));
+ rows.forEach((g,i)=>{
+   let gap=min(158,(H-110)/max(1,g.length-1));
+   g.forEach((id,j)=>xy(id,W/2+(i-(rows.length-1)/2)*358,H/2+gap*(j-(g.length-1)/2),i?236:258,i?88:128,i===0))
+ })
+}
 function makeLayout(){
- positions={};edges=[];W=990;H=660;let master=[];
- if(route){let n=route.nodes.length;W=max(820,n*310-60);H=430;route.nodes.forEach((id,i)=>xy(id,W/2+(i-(n-1)/2)*310,215,220,94));master=route.edges}
+ positions={};edges=[];W=990;H=660;pageCount=1;let master=[];
+ if(!route&&mode===3)return impactLayout();
+ if(!route&&live)return liveLayout();
+ if(route){
+   pageCount=max(1,Math.ceil(route.edges.length/3));
+   const start=adjacentPage*3;
+   const nodes=route.nodes.slice(start,start+4),n=nodes.length;
+   if(!nodes.includes(sel))sel=nodes[0];
+   W=max(770,n*345-56);H=406;
+   nodes.forEach((id,i)=>xy(id,W/2+(i-(n-1)/2)*345,203,244,94));
+   master=route.edges.slice(start,start+3)
+ }
  else if(mode===0){
  const incoming=inL(root),outgoing=outL(root),v=outgoing.filter(e=>e[2]===0||e[2]===3),top=v.find(e=>e[2]===0),bot=v.find(e=>e[2]===3);
  let left=incoming.map(e=>e[0]),right=outgoing.filter(e=>e!==top&&e!==bot).map(e=>e[1]);
@@ -181,17 +465,14 @@ function makeLayout(){
  if(top)xy(top[1],495,64,234,88);if(bot)xy(bot[1],495,H-64,234,88);
  master=related(root).filter(e=>positions[e[0]]&&positions[e[1]])
  }else if(mode===1){
- W=1000;H=695;xy('gallery',142,100);xy('actor',500,64);xy('base',500,247,258,128,true);xy('door',858,100);xy('can',142,435);xy('open',500,435);xy('close',858,435);xy('event',500,618,246);
- master=links.filter(e=>['gallery|base','base|actor','door|base','base|can','base|open','base|close','open|event'].includes(e[0]+'|'+e[1]));
+ W=1000;H=695;xy('gallery',142,100);xy('actor',500,64);xy('base',500,247,258,128,true);xy('door',858,100);xy('can',142,435);xy('open',500,435);xy('close',858,435);xy('event',500,618,246);xy('ctrl',142,618);
+ master=links.filter(e=>['gallery|base','base|actor','door|base','base|can','base|open','base|close','open|event','ctrl|open'].includes(e[0]+'|'+e[1]));
  }else if(mode===2){
  W=1000;H=665;
  xy('e0',140,97,226,108);xy('can',140,321,226,108);xy('e1',500,183,228,128);xy('open',860,97,228,108);xy('e2',860,326,228,108);
  xy('event',140,556,235,108);xy('e3',500,556,228,108);xy('e4',860,556,228,108);master=bpLinks
- }else{
- let groups=[[root]],seen=new Set([root]);for(let i=1;i<=depth;i++){let list=[];for(let id of groups[i-1])for(let e of inL(id)){let from=e[0];if(seen.has(from))continue;seen.add(from);list.push(from);master.push([id,from,e[2]===10||master.some(p=>p[1]===id&&p[2]===10)?10:i===1?8:9,e[3],e[4],e[5]])}if(!list.length)break;groups.push(list)}
- W=max(860,groups.length*340-24);H=max(572,...groups.map(g=>g.length*129+44));groups.forEach((g,i)=>{let gap=min(165,(H-131)/max(1,g.length-1));g.forEach((id,j)=>xy(id,W/2+(i-(groups.length-1)/2)*338,H/2+gap*(j-(g.length-1)/2),i?222:244,i?88:128,i===0))})
  }
- colors=[...new Set(master.map(e=>e[2]))].sort((a,b)=>a-b);edges=master.filter(e=>!hidden.has(e[2]))
+ colors=[...new Set((route?.edges||master).map(e=>e[2]))].sort((a,b)=>a-b);edges=master.filter(e=>!hidden.has(e[2]))
 }
 addCss(`
 #hud button{pointer-events:auto;font-size:11px;color:#c7b6ff;background:#29273e;padding:3px 7px}
@@ -199,21 +480,21 @@ addCss(`
 .bpNode{border-radius:11px;background:#1e2332}.bpNode .bpTop{display:flex;align-items:center;gap:8px;padding:0 12px;height:40px;font-weight:600;font-size:15px;background:color-mix(in srgb,var(--c) 23%,#191c28);color:#f7f5ff;border-radius:10px 10px 0 0}.bpTop .ico{width:16px;color:var(--c)}
 .bpSub{display:flex;justify-content:space-between;gap:7px;font-size:13px;align-items:center;color:#d3d9e9;padding:6px 14px}.bpSub span:last-child{color:#b4c1d8}
 #legend .grow{min-width:0}.lb{font-size:11px;padding:3px 6px;border-radius:4px;display:inline-block;color:var(--c);background:color-mix(in srgb,var(--c) 12%,transparent)}.tag{font-size:11px;color:#99a6bf}
-#map svg{display:block}.codeLine{display:block;padding:0 8px}.codeLine.marked{background:#c9b5ff14}.ln{display:inline-block;width:30px;color:#687790;user-select:none}
+#map svg{display:block}.codeLine{display:block;padding:0 8px}.codeLine.marked{background:#c9b5ff14}.ln{display:inline-block;width:52px;color:#687790;user-select:none}
 #legend .ico{width:14px;height:14px}.unit .rel .cut{padding-right:2px}.unit .soft{font-size:12px;padding:6px 10px}.infoNote{margin:4px 0 0;padding:10px 12px;border:1px solid #343846;border-radius:8px;line-height:1.75;color:#aeb9d3;font-size:12px;background:#1b202d}
 #info .hint{font-size:11px;color:#8492ad}.crumbTitle{overflow:hidden;display:block;white-space:nowrap;text-overflow:ellipsis}.pathStep{display:flex;gap:12px;align-items:center;margin:9px 0}
 #dialog select{background:#101521;border:1px solid #363b50;color:#e6edff;border-radius:6px;padding:10px;width:100%;font:13px "Segoe UI","Microsoft YaHei UI",sans-serif}
 `)
 function nodeBox(id,p,ports){
- const d=item(id),isBP=mode===2&&!route,star=p.central,refs=inL(id).length,outs=outL(id).length;
+ const d=item(id),isBP=!live&&mode===2&&!route,star=p.central,refs=inL(id).length,outs=outL(id).length;
  let sty='--c:'+d.c+';width:'+p.w+'px;height:'+p.h+'px;top:'+(p.y-p.h/2)+'px;left:'+(p.x-p.w/2)+'px';
  let a='<button data-object="'+id+'" class="node '+(star?'root ':'')+(isBP?'bpNode':'')+(d.name.length>=17?' wideName':'')+'" style="'+sty+'" title="'+d.name+' · '+d.desc+'">';
  if(isBP){
  const rows={e0:[['交互事件','执行 ▷'],['','Interactor']],can:[['纯函数','Bool ●'],['C++','CanOpen']],e1:[['▷ 执行','True ▷'],['● Condition','False ▷']],open:[['▷ 调用','完成 ▷'],['C++','父类函数']],e2:[['▷ 创建提示',''],['UI','WBP_DoorHint']],event:[['自定义事件','执行 ▷'],['','门已打开']],e3:[['▷ 播放','完成 ▷'],['序列','LS_DoorOpen']],e4:[['▷ 播放',''],['声音','SFX_DoorSlide']]};
  a+='<div class="bpTop">'+ic(d.type==='fn'?'fn':d.icon)+'<span>'+d.name+'</span></div>'+rows[id].map(([l,r])=>'<div class="bpSub"><span>'+l+'</span><span>'+r+'</span></div>').join('')
  }else{
- a+='<div class="nodeTop">'+ico(id)+'<span class="cut" style="font-size:'+(d.name.length>=17?14:star?18:16)+'px">'+d.name+'</span></div><div class="nodeDesc"><em>'+d.kind+'</em><span></span>'+d.desc+'</div>';
- if(star)a+='<div class="rootMeta">'+(mode===3?ic('impact')+'改动起点':mode===1?ic('code')+'InteractiveDoor.h':ic('arrin')+'被引用 '+refs+'<span class="vl" style="height:13px;margin:0 6px"></span>'+ic('arrout')+'引用 '+outs)+'</div>'
+ a+='<div class="nodeTop">'+ico(id)+'<span class="cut" style="font-size:'+(d.name.length>=17?14:star?18:16)+'px">'+d.name+'</span></div><div class="nodeDesc"><em>'+d.kind+'</em><span></span><b class="cut">'+d.desc+'</b></div>';
+ if(star)a+='<div class="rootMeta">'+(mode===3?ic('impact')+'改动起点':!live&&mode===1?ic('code')+'InteractiveDoor.h':ic('arrin')+'被引用 '+refs+'<span class="vl" style="height:13px;margin:0 6px"></span>'+ic('arrout')+'引用 '+outs)+'</div>'
  }
  return a+ports+'</button>'
 }
@@ -237,11 +518,15 @@ function draw(){
  y+=dy*A.h/2;Y-=dy*B.h/2;mx=x;my=(y+Y)/2;path='M'+x+' '+y+'V'+Y;ang=dy*90;xx=X;yy=Y-dy*15
  }else{
  x+=dx*A.w/2;X-=dx*B.w/2;y+=spread(a,dx,i);Y+=spread(b,-dx,i);
- if(mode===2&&!route){y+=14;Y+=14;if(a==='e0'||a==='can')y-=2;}
+ if(!live&&mode===2&&!route){y+=14;Y+=14;if(a==='e0'||a==='can')y-=2;}
  mx=(x+X)/2;my=(y+Y)/2;path='M'+x+' '+y+'C'+(x+(X-x)*.55)+' '+y+' '+(X-(X-x)*.55)+' '+Y+' '+X+' '+Y;
  ang=dx===1?0:180;xx=X-14*dx;yy=Y
  }
- if(a==='e1'&&b==='e2'&&mode===2){mx+=31;my+=41}let dash=k===0?'7 5':k===10?'3 6':k===7?'8 5':'';
+ if(live&&!route&&mode!==3){
+   const same=edges.filter(e=>e[0]===a&&e[1]===b||e[0]===b&&e[1]===a);
+   if(same.length>1)my+=(same.indexOf(edges[i])-(same.length-1)/2)*10
+ }
+ if(a==='e1'&&b==='e2'&&mode===2){mx+=31;my+=41}let dash=k===0?'7 5':uncertain(edges[i])?'3 6':k===7?'8 5':'';
  pin(a,x,y,c);pin(b,X,Y,c);pathsList.push(path);
  svg+='<g data-wire="'+i+'"><path d="'+path+'" fill="none" stroke="'+c+'" stroke-width="6" opacity=".105"/><path d="'+path+'" fill="none" stroke="'+c+'" stroke-width="2.1" stroke-dasharray="'+dash+'"/><path d="M-5 -4.5 4 0 -5 4.5Z" transform="translate('+xx+' '+yy+') rotate('+ang+')" fill="'+c+'"/></g>';
  tags+='<button class="label" data-link="'+i+'" style="--c:'+c+';left:'+mx+'px;top:'+my+'px" title="查看关系依据">'+l+'</button>'
@@ -252,15 +537,21 @@ function draw(){
  wire('link',i=>showEdge(i));
  all('.label').forEach(b=>{b.onmouseenter=()=>hover(null,+b.dataset.link);b.onmouseleave=()=>hover(null)});
  html('map','<svg viewBox="0 0 '+W+' '+H+'" width="111" height="70">'+pathsList.map((path,i)=>'<path d="'+path+'" stroke="'+K[edges[i][2]][1]+'" stroke-width="7" opacity=".63" fill="none"/>').join('')+Object.entries(positions).map(([id,a])=>'<rect x="'+(a.x-a.w*.44)+'" y="'+(a.y-a.h*.35)+'" width="'+(a.w*.88)+'" height="'+(a.h*.7)+'" rx="14" fill="'+item(id).c+'" opacity=".77"/>').join('')+'<rect id="lens" fill="#9385ff19" stroke="#d4cbff" stroke-width="8" rx="10"/></svg>');
- html('legend',colors.map(i=>'<button data-color="'+i+'" class="'+(hidden.has(i)?'off':'')+'"><i class="dash" style="--c:'+K[i][1]+';'+([0,7,10].includes(i)?'border-top-style:dashed':'')+'"></i>'+K[i][0]+'</button>').join('')+'<span class="grow"></span>'+(colors.length?'<small>点击筛选</small>':'<small>此示例未收录更多关系</small>'));
- wire('color',i=>{hidden.has(i)?hidden.delete(i):hidden.add(i);activeEdge=null;render()});
- let what=route?'最短路径':mode===0?'一层关系':mode===1?'Gallery  /  交互模块':mode===2?'BP_GalleryDoor · EventGraph':'反向追踪 · '+depth+' 层';
+ html('legend',colors.map(i=>'<button data-color="'+i+'" class="'+(hidden.has(i)?'off':'')+'"><i class="dash" style="--c:'+K[i][1]+';'+([0,7,10,12+typeKeys.indexOf('literal')].includes(i)?'border-top-style:dashed':'')+'"></i>'+K[i][0]+'</button>').join('')+'<span class="grow"></span>'+(colors.length?'<small>点击筛选</small>':'<small>当前索引中没有更多关系</small>'));
+ wire('color',i=>{if(!route)adjacentPage=0;hidden.has(i)?hidden.delete(i):hidden.add(i);activeEdge=null;render()});
+ let what=route?'最短路径 · '+route.edges.length+' 步':live&&mode!==3?'直接关系':mode===0?'一层关系':mode===1?'Gallery  /  交互模块':mode===2?'BP_GalleryDoor · EventGraph':'反向追踪 · '+depth+' 层';
  html('hud',ic(['ref','code','bp','impact'][mode])+'<b>'+what+'</b>'+(!route&&mode===0&&root==='door'?'<button id="extras">'+(expanded?'精简视图':'+ 2 条折叠')+'</button>':mode===3?'<button id="changeDepth">'+(depth===2?'展开第三层':'只看两层')+'</button>':route?'<button id="endroute">退出路径</button>':''));
+ if(pageCount>1){
+   $('hud').insertAdjacentHTML('beforeend','<button id="prevSet" title="上一组关系">‹</button>'+(adjacentPage+1)+' / '+pageCount+'<button id="nextSet" title="下一组关系">›</button>');
+   $('prevSet').disabled=adjacentPage===0;$('nextSet').disabled=adjacentPage+1===pageCount;
+   function turn(delta){if(!route)remember();adjacentPage+=delta;activeEdge=null;sel=route?route.nodes[adjacentPage*3]:root;reset();render()}
+   action('prevSet',()=>turn(-1));action('nextSet',()=>turn(1))
+ }
  if($('extras'))action('extras',()=>{expanded=!expanded;if(!expanded&&['can','event'].includes(sel))sel=root;activeEdge=null;render()});
- if($('changeDepth'))action('changeDepth',()=>{depth=depth===2?3:2;activeEdge=null;sel=root;render()});
+ if($('changeDepth'))action('changeDepth',()=>{depth=depth===2?3:2;activeEdge=null;hidden.clear();sel=root;render()});
  if($('endroute'))action('endroute',()=>restore(trail,future));
- html('stats',ic('ref')+Object.keys(positions).length+' 个节点<span class="vl"></span>'+edges.length+' 条可见关系');
- html('crumb','<span>'+names[mode]+'</span>'+ic('next')+'<b class="crumbTitle">'+(route?'查找路径':mode===2?'BP_GalleryDoor':item(root).name)+'</b>');
+ html('stats',ic('ref')+(live?'当前画布 ':'')+Object.keys(positions).length+' 个节点<span class="vl"></span>'+edges.length+' 条可见关系');
+ html('crumb','<span>'+names[mode]+'</span>'+ic('next')+'<b class="crumbTitle">'+(route?'查找路径':!live&&mode===2?'BP_GalleryDoor':item(root).name)+'</b>');
  transform();highlight()
 }
 function hover(id,i=null){let near=new Set();let active=id||i!=null;
@@ -271,14 +562,30 @@ function highlight(){
  all('[data-object]').forEach(b=>{b.classList.toggle('sel',activeEdge==null?b.dataset.object===sel:edges[activeEdge].slice(0,2).includes(b.dataset.object));b.classList.toggle('dimmed',hidden.size>0&&!edges.some(e=>e.slice(0,2).includes(b.dataset.object))&&b.dataset.object!==root)});
  all('.label').forEach(b=>b.classList.toggle('high',+b.dataset.link===activeEdge))
 }
-function showEdge(i){$('info').scrollTop=0;activeEdge=i;let [a,b,k,name,file,why]=edges[i];sel=a;highlight();tree();$('ititle').textContent='关系依据';$('fav').style.visibility='hidden';
- let orig=mode===3&&!route?links.find(e=>e[1]===a&&e[0]===b):links.find(e=>e[0]===a&&e[1]===b);
- let detail=why||orig?.[5]||item(a).desc+'与'+item(b).desc+'之间的'+K[k][0]+'连接。';
- html('info','<div class="unit"><span class="lb" style="--c:'+K[k][1]+'">'+K[k][0]+' · '+name+'</span><div style="height:13px"></div>'+refRow(a,'')+'<div class="dim" style="padding:3px 0 3px 14px">↓</div>'+refRow(b,'')+'</div><div class="unit"><h3>示例位置</h3><div class="mini">'+(file||orig?.[4]||'BP_GalleryDoor · EventGraph')+'</div><p class="sm dim" style="margin:14px 0">'+safe(detail)+'</p><div class="infoNote">'+(k===10?'动态目标待验证，不能据此确定实际触发。':mode===3?'箭头从改动起点指向可能受影响的对象。':'依据来自样稿内置的静态示例。')+'</div></div><div class="unit"><button id="backNode" class="soft">'+ic('prev')+'节点详情</button></div>');
- wireRef();action('backNode',()=>choose(a))
+function showEdge(i,edge=edges[i]){
+ $('info').scrollTop=0;activeEdge=i<0?null:i;
+ const [a,b,k,name,file,why,line,declarationLine]=edge;
+ sel=positions[a]?a:root;
+ highlight();tree();$('ititle').textContent='关系依据';$('fav').style.visibility='hidden';
+ const detail=why||raw[a][2]+'与'+raw[b][2]+'之间的'+K[k][0]+'连接。';
+ const hint=uncertain(edge)?'这条链包含待确认的线索，不能据此断定运行时行为。':mode===3?'箭头从改动起点指向可能受影响的对象，依据来自反向追踪的原始引用。':live?'静态文件关系。是否在运行时加载或执行仍需验证。':'依据来自内置的静态示例。';
+ html('info','<div class="unit"><span class="lb" style="--c:'+K[k][1]+'">'+K[k][0]+(K[k][0]===name?'':' · '+name)+'</span><div style="height:13px"></div>'+refRow(a,'')+
+   '<div class="dim" style="padding:3px 0 3px 14px">↓</div>'+refRow(b,'')+'</div><div class="unit"><h3>'+(live?'引用来源':'示例位置')+'</h3><div class="mini">'+safe(file||'BP_GalleryDoor · EventGraph')+
+   '</div><p class="sm dim" style="margin:14px 0;overflow-wrap:anywhere;user-select:text">'+safe(detail)+'</p><div class="infoNote">'+hint+
+   '</div></div><div class="unit"><button id="backNode" class="soft">'+ic('prev')+'节点详情</button></div>');
+ if(live&&(line||declarationLine)){
+   const codeNode=declarationLine?(mode===3?a:b):(mode===3?b:a);
+   const at=line||declarationLine;
+   const actionButton='<div class="codeActions">'+editorButton('evidenceVS')+'<button id="evidenceCode" class="soft">'+(declarationLine?'预览声明':'预览源码')+'</button></div>';
+   $('backNode').insertAdjacentHTML('beforebegin','<div class="mini" style="margin:0 0 10px">'+item(codeNode).name+' · 第 '+at+' 行</div>'+(parent===window?'':actionButton));
+   if($('evidenceCode'))action('evidenceCode',()=>requestCode(codeNode,at))
+   if($('evidenceVS'))action('evidenceVS',()=>openInCode(Number(codeNode.slice(1)),at))
+ }
+ wireRef();action('backNode',()=>choose(sel))
 }
 function transform(){
  const w=$('stage').clientWidth,h=$('stage').clientHeight;
+ if(w<=20||h<=105)return;
  const fit=min((w-20)/W,(h-105)/H),s=z*fit;
  let x=(w-W*s)/2+px,y=(h-H*s)/2-14+py;
  $('world').style.transform='translate('+x+'px,'+y+'px) scale('+s+')';$('pct').textContent=round(100*z)+'%';
@@ -287,10 +594,10 @@ function transform(){
 function render(){
  all('nav button').forEach((b,i)=>b.classList.toggle('on',i===mode));
  $('back').disabled=!trail.length;$('next').disabled=!future.length;
- $('filter').classList.toggle('on',hidden.size>0);draw();tree();inspector()
+ $('filter').classList.toggle('on',hidden.size>0);draw();$('filter').disabled=!colors.length;tree();inspector()
 }
 function refRow(id,label,col='#939eb7'){
- let d=item(id);return '<button class="rel" data-ref="'+id+'" title="'+d.name+' · '+d.desc+'">'+ico(id)+'<span class="grow cut">'+d.name+'</span><small style="color:'+col+'">'+label+'</small></button>'
+ let d=item(id);return '<button class="rel" data-ref="'+id+'" title="'+(live?d.path:d.name+' · '+d.desc)+'">'+ico(id)+'<span class="grow cut">'+d.name+'</span><small style="color:'+col+'">'+label+'</small></button>'
 }
 function wireRef(){all('#info [data-ref]').forEach(b=>{b.onclick=()=>{let id=b.dataset.ref;if(positions[id])choose(id);else go(0,id)};b.onmouseenter=()=>{if(positions[b.dataset.ref])hover(b.dataset.ref)};b.onmouseleave=()=>hover(null)})}
 function snippet(id){
@@ -298,15 +605,77 @@ function snippet(id){
  modal('C++ 定义预览','<div class="mono dim">'+item(id).path+'</div><pre>'+txt.split('\n').map((s,i)=>'<span class="codeLine '+(s.includes('Broadcast')||s.includes('void OpenDoor')?'marked':'')+'"><span class="ln">'+(i+start)+'</span>'+safe(s)+'</span>').join('')+'</pre><p class="sm">演示代码节选 · 未打开本机源文件</p><div class="row"><button class="primary" id="defRef">查看引用</button><button class="soft" id="defCpp">C++ 结构</button><button id="defImpact" class="soft">影响分析</button></div>');
  action('defRef',()=>{closePop();go(0,id)});action('defCpp',()=>{closePop();go(1,id)});action('defImpact',()=>{closePop();go(3,id)})
 }
+function evidenceList(list,title){
+ modal(title+' · '+list.length+' 条','<label class="box">'+ic('search')+'<input id="edgeQuery" placeholder="筛选文件、路径或依据"></label><div id="relMatches"></div><div class="bt" id="relNav"></div>');
+ let filtered=list,offset=0;
+ function paint(){
+   const part=filtered.slice(offset,30+offset);
+   html('relMatches',part.map(([a,b,k,label,file,why],i)=>
+     '<button class="missingRef" data-result="'+i+'"><span>'+item(a).name+' → '+item(b).name+'</span><small style="color:'+K[k][1]+'">'+label+' · '+safe(why)+'</small><small>'+safe(file)+'</small></button>'
+   ).join('')||'<p>无匹配的关系。</p>');
+   html('relNav','<button class="soft" id="prevRel">上一页</button><small>共 '+filtered.length+' 条</small><button class="soft" id="nextRel">下一页</button>');
+   $('prevRel').disabled=!offset;$('nextRel').disabled=offset+30>=filtered.length;
+   action('prevRel',()=>{offset-=30;paint()});action('nextRel',()=>{offset+=30;paint()});
+   wire('result',i=>{closePop();showEdge(edges.indexOf(part[i]),part[i])});
+   $('dialog').scrollTop=0;$('relMatches').scrollTop=0
+ }
+ $('edgeQuery').oninput=()=>{
+   const term=$('edgeQuery').value.toLowerCase().trim();
+   filtered=list.filter(e=>[raw[e[0]][3],raw[e[1]][3],...e.slice(3,6)].join(' ').toLowerCase().includes(term));
+   offset=0;paint()
+ };
+ paint();$('edgeQuery').focus()
+}
+function liveInspector(){
+ const d=item(sel),impact=mode===3&&!route;
+ const focus=sel!==root||impact||route;
+ let part='<div class="unit"><div class="row">'+ico(sel,true)+'<div class="grow"><b class="titleName" title="'+d.name+'">'+d.name+'</b><small>'+d.kind+'</small></div></div>'+
+   '<div class="mini">'+d.path+'</div><div class="row" style="margin-top:12px"><button id="detail" class="primary">'+ic(focus?'target':'impact')+(focus?'以此为中心':'影响分析')+
+   '</button><button class="soft" id="locate">'+ic('folder')+'定位文件</button></div></div>';
+ if(d.type==='bp'&&blueprint)part+='<div class="bpLaunch"><button id="nodeLogic" class="soft">'+ic('bp')+'查看节点逻辑'+ic('next')+'</button></div>';
+ const actions=[];
+ function rows(list,key,title){
+   if(!list.length)return '';
+   const button=e=>{
+     const id=e[key],index=actions.push(e)-1;
+     return '<div class="row">'+refRow(id,e[3],K[e[2]][1])+'<button class="i" data-evidence="'+index+'" title="查看关系依据">'+ic('tip')+'</button></div>'
+   };
+   return '<div class="unit"><div class="bt"><h3>'+title+'</h3><span class="cnt">'+list.length+'</span></div>'+
+     list.slice(0,16).map(button).join('')+(list.length>16?'<button class="p sm" data-list="'+(actions.push({list,title})-1)+'">查看全部 '+list.length+' 条</button>':'')+'</div>'
+ }
+ if(impact){
+   const visible=impactTree.filter(e=>!hidden.has(e[2]));
+   part+='<div class="unit"><h3>反向追踪 · '+visible.length+' 个对象</h3><p class="sm dim">从 '+item(root).name+' 出发，每个文件列出一条最短链。画布每层最多显示 5 项，完整结果见下方列表。</p></div>';
+   for(const k of [8,9,10])part+=rows(visible.filter(e=>e[2]===k),1,k===10?'待确认':K[k][0]);
+ }else{
+   const list=(route?edges:related(sel)).filter(e=>!hidden.has(e[2]));
+   if(!list.length)part+='<div class="unit dim">'+(hidden.size?'当前筛选下没有可见关系。':'本次索引没有匹配的工程内连线。')+'</div>';
+   part+=rows(list.filter(e=>e[1]===sel),0,route?'前一节点':'被谁引用')+rows(list.filter(e=>e[0]===sel),1,route?'后一节点':'引用了谁')
+ }
+ const unmatched=live.missingLinks.filter(m=>'u'+m.from===sel);
+ if(unmatched.length)part+='<div class="unit"><h3 style="color:var(--orange)">未匹配的引用</h3>'+unmatched.map(m=>'<div class="mini">'+relTypes[m.kind][0]+' · '+safe(m.target)+'</div>').join('')+'</div>';
+ const canEdit=d.type==='code'&&parent!==window;
+ part+='<div class="unit"><div class="bt"><h3>文件信息</h3>'+(canEdit?editorButton('openCode'):'')+'</div>'+
+   (canEdit?codeTargets(sel):'')+'<div class="mini">'+d.text+'</div></div>';
+ html('info',part);
+ wireRef();
+ if($('nodeLogic'))action('nodeLogic',()=>blueprint.open(Number(sel.slice(1))));
+ if($('openCode'))action('openCode',()=>openInCode(Number(sel.slice(1)),Number($('codeAt')?.value||0)));
+ wire('evidence',i=>showEdge(edges.indexOf(actions[i]),actions[i]));
+ wire('list',i=>evidenceList(actions[i].list,actions[i].title));
+ action('detail',()=>go(focus?0:3,sel));
+ $('locate').hidden=parent===window;
+ action('locate',()=>parent.postMessage({ue:'locate',index:live.id,node:Number(sel.slice(1))},'*'))
+}
 function inspector(){
  $('info').scrollTop=0;$('fav').style.visibility='visible';$('fav').classList.toggle('filled',stars.has(sel));$('ititle').textContent=mode===3?'影响详情':'节点详情';
+ if(live)return liveInspector();
  let d=item(sel),isBp=sel==='door',hasCode=!!dataCpp[sel],switchToBp=mode!==2&&isBp;
  let mainOp=hasCode?'code':switchToBp?'bp':!ids.includes(sel)?'pos':sel===root&&mode===0?'origin':'focus';
  let primary=({code:['code','查看代码'],bp:['bp','展开蓝图'],pos:['bp','蓝图位置'],origin:['link','查找路径'],focus:['target',mode===3?'引用网络':'以此为中心']})[mainOp];
  let alt=(mode===3&&mainOp!=='focus')?'refs':(sel!==root&&mode!==2&&(hasCode||isBp))?'refs':mode===3?'path':'impact';
  let part='<div class="unit"><div class="row">'+ico(sel,true)+'<div class="grow"><b class="titleName cut">'+d.name+'</b><small>'+d.kind+' · '+d.desc+'</small></div></div><div class="mini">'+d.path+'</div><div class="row" style="margin-top:13px;gap:7px"><button id="detail" class="primary">'+ic(primary[0])+primary[1]+'</button><button class="soft" id="inspectAlt">'+(alt==='refs'?ic('target')+'聚焦':alt==='path'?ic('branch')+'查找路径':ic('impact')+'影响分析')+'</button></div></div>';
- let local=mode===2||mode===3||!!route;
- let subset=local?edges:links;
+ let subset=mode===0&&!route&&sel!==root?related(sel).filter(e=>!hidden.has(e[2])):edges;
  let incoming=subset.filter(e=>e[1]===sel),outgoing=subset.filter(e=>e[0]===sel);
  function sec(list,key,name,icon){if(!list.length)return '';return '<div class="unit"><div class="bt"><h3 class="row">'+ic(icon)+name+'</h3><span class="cnt">'+list.length+'</span></div>'+list.map(e=>refRow(e[key],e[3],K[e[2]][1])).join('')+'</div>'}
  if(mode===3&&!route){
@@ -317,8 +686,7 @@ function inspector(){
  if(!edges.length)part+='<div class="unit dim">示例范围内没有可见的上游依赖。</div>'
  }else{
  part+=sec(incoming,0,mode===2?'输入与调用':route?'前一节点':'被谁引用','arrin')+sec(outgoing,1,mode===2?'后续执行':route?'后一节点':'引用了谁','arrout');
- if(mode===0&&root==='door'&&sel==='door'&&!expanded)part=part.replace(refRow('can','条件',K[1][1]),'').replace(refRow('event','监听',K[7][1]),'');
- if(mode===0&&root==='door'&&sel==='door'&&!expanded)part+='<button id="reveal" class="p sm" style="margin:6px 9px 0">'+ic('plus')+'显示另外 2 条关系</button>';
+ if(!route&&mode===0&&root==='door'&&sel==='door'&&!expanded)part+='<button id="reveal" class="p sm" style="margin:6px 9px 0">'+ic('plus')+'显示另外 2 条关系</button>';
  }
  part+='<div class="unit" style="border:0"><h3 style="margin-bottom:9px">节点说明</h3><p class="dim sm">'+d.text+'</p>'+(mode===2?'<button class="soft" style="margin-top:12px" id="jumpBP">回到所属蓝图</button>':'')+'</div>';
  html('info',part);
@@ -330,39 +698,124 @@ function inspector(){
 action('treeTab',()=>{favorites=false;tree()});action('favTab',()=>{favorites=true;tree()});
 action('fav',()=>{stars.has(sel)?stars.delete(sel):stars.add(sel);$('fav').classList.toggle('filled',stars.has(sel));tree();note(stars.has(sel)?'已加入本次收藏':'已移出收藏')});
 action('back',()=>restore(trail,future));action('next',()=>restore(future,trail));
-for(let i=0;i<4;i++)action('mode'+i,()=>go(i,i===0?(ids.includes(sel)?sel:'door'):i===1&&sel==='door'?'base':i===3&&!ids.includes(sel)?'door':sel));
-function search(){
- modal('搜索工程索引','<label class="box">'+ic('search')+'<input id="q" placeholder="搜索函数名、文件路径、节点或中文说明"><kbd>Esc</kbd></label><div id="matches" style="max-height:408px;overflow:auto"></div><p class="xs">回车定位第一项 · 搜索范围限示例数据</p>');
- function updateQ(){
- const q=$('q').value.toLowerCase().trim();
- let matches=allIds.filter(id=>raw[id].join(' ').toLowerCase().includes(q));
- html('matches',matches.map(id=>'<button class="rel" data-query="'+id+'">'+ico(id)+'<span class="grow cut">'+item(id).name+'</span><small>'+item(id).kind+' · '+item(id).desc+'</small></button>').join('')||'<p>无匹配项，试试 OpenDoor 或 入口。</p>');
- all('[data-query]').forEach(b=>b.onclick=()=>{closePop();choose(b.dataset.query,true)})}
- updateQ();$('q').oninput=updateQ;$('q').focus();$('q').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)document.querySelector('[data-query]')?.click()}
+for(let i=0;i<4;i++)action('mode'+i,()=>switchMode(i));
+function matchesFor(list,q){
+ const parts=q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+ if(!parts.length)return list;
+ return list.filter(id=>{
+   const query=live?live.search.get(id):raw[id].join(' ').toLowerCase();
+   return parts.every(term=>query.includes(term))
+ })
 }
-action('find',search);
+function search(type='',select=id=>choose(id,true),source=allIds){
+ if(typeof type!=='string')type='';
+ const group=live&&live.groups.find(g=>g.type===type);
+ const list=group?group.list:source;
+ modal('搜索'+(group?group.label:'工程索引'),'<label class="box">'+ic('search')+'<input id="q" placeholder="输入文件名、类名或路径，空格分隔关键词"><kbd>Esc</kbd></label>'+
+   '<div id="matches" style="max-height:390px;overflow:auto"></div><div class="bt" style="margin:12px 0 0"><small id="matchCount"></small><small>↑ ↓ 选择 · 回车定位</small></div>');
+ let matches,at=0;
+ function highlightResult(){
+   const buttons=all('[data-query]');
+   buttons.forEach((b,i)=>b.classList.toggle('chosen',i===at%80));
+   buttons[at%80]?.scrollIntoView({block:'nearest'})
+ }
+ function paint(){
+   const start=floor(at/80)*80;
+   const rows=matches.slice(start,start+80).map(id=>{
+     const d=item(id);
+     return '<button class="rel" data-query="'+id+'" title="'+d.path+'">'+ico(id)+'<span class="grow cut matchInfo">'+d.name+'<small class="cut">'+(live?d.path:d.desc)+'</small></span><small>'+d.kind+'</small></button>'
+   }).join('');
+   html('matches',rows||'<p>没有符合条件的文件或节点。</p>');
+   html('matchCount','共 '+matches.length+' 项'+(matches.length>80?' · '+(start+1)+'–'+min(start+80,matches.length)+' <button id="mprev">上一页</button><button id="mnext">下一页</button>':''));
+   if($('mprev')){
+     $('mprev').disabled=!start;$('mnext').disabled=start+80>=matches.length;
+     action('mprev',()=>{at=start-80;paint()});action('mnext',()=>{at=start+80;paint()})
+   }
+   all('[data-query]').forEach(b=>b.onclick=()=>{closePop();if(compact&&!focusState){side('left',true);side('right',false)}select(b.dataset.query)});
+   $('q').focus();highlightResult()
+ }
+ function update(){matches=matchesFor(list,$('q').value);at=0;paint()}
+ $('q').oninput=update;update();
+ $('q').onkeydown=e=>{
+   if(e.isComposing||!matches.length)return;
+   if(e.key==='Enter')return document.querySelector('[data-query].chosen')?.click();
+   if(!['ArrowUp','ArrowDown'].includes(e.key))return;
+   e.preventDefault();
+   const previous=at;at=clamp(at+(e.key==='ArrowDown'?1:-1),0,matches.length-1);
+   if(floor(at/80)!==floor(previous/80))paint();else highlightResult()
+ }
+}
+action('find',()=>search());
 function projectInfo(){
+ if(live)return indexInfo();
  modal('湖畔美术馆 · 索引概览','<div class="box">'+badge('cube','#ac9bff',true)+'<div><h3>LakesideGallery.uproject</h3><small>内置示例 · 未打开 UE 工程</small></div></div><p>这个页面模拟项目分析后的浏览体验。所有关系、代码和路径均为示例，未扫描本机或连接 AI。</p><div class="box bt"><span>工程对象</span><b>'+ids.length+'</b><span>引用关系</span><b>'+links.length+'</b><span>蓝图节点</span><b>'+bpIds.length+'</b></div><p>实线代表样例中的调用或引用，虚线表示继承、回调或待确认的关系。点击连线文字可查看依据。</p><button id="startOver" class="primary">查看入口自动门</button>');
+ if(lastIndex){
+   $('dialog').insertAdjacentHTML('beforeend',' <button class="soft" id="lastUE">返回 '+safe(lastIndex.name)+'</button>');
+   action('lastUE',()=>activateIndex(lastIndex))
+ }
  action('startOver',()=>{closePop();go(0,'door')})
 }
 action('sample',projectInfo);action('project',projectInfo);
-action('help',()=>modal('操作说明','<p>单击图上节点，查看上游、下游和说明。双击把它设为关系中心。点击连线上的文字，可检查这条关系的依据。</p><p><b>查找路径</b> 沿引用方向寻找最短连接。<b>影响分析</b> 沿相反方向查找可能受影响的对象。</p><p>在蓝图逻辑中点击 OpenDoor()，再点「查看代码」即可读到示例 C++ 定义。</p><div class="box"><kbd>'+safe(graphKeys.graphFind)+'</kbd> 搜索 <kbd>'+safe(graphKeys.graphFull)+'</kbd> 专注画布 <kbd>'+safe(graphKeys.graphReset)+'</kbd> 复位 <kbd>'+safe(graphKeys.escape)+'</kbd> 返回</div>'));
+action('help',()=>modal('操作说明','<p>单击图上节点，查看上游、下游和说明。双击把它设为关系中心。点击连线上的文字，可检查这条关系的依据。</p><p><b>查找路径</b> 沿引用方向寻找最短连接。<b>影响分析</b> 沿相反方向查找可能受影响的对象。</p><p>选择「打开 UE 工程」可分析本机 .uproject。双击聚焦，点击关系标签查看源码行或包元数据。影响分析每个对象展示一条反向路径，路径字面量需要人工核实。选中蓝图后点击「查看节点逻辑」，可从事件入口沿执行线追踪分支，或展开数据线检查条件来源。</p><div class="box"><kbd>'+safe(graphKeys.graphFind)+'</kbd> 搜索 <kbd>'+safe(graphKeys.graphFull)+'</kbd> 专注画布 <kbd>'+safe(graphKeys.graphReset)+'</kbd> 复位 <kbd>'+safe(graphKeys.escape)+'</kbd> 返回</div>'));
 function findPath(a,b,guess=false){
- let q=[{nodes:[a],edges:[]}],done=new Set([a]);while(q.length){let r=q.shift(),last=r.nodes.at(-1);if(last===b)return r;
- for(let e of outL(last)){if((e[2]===10&&!guess)||done.has(e[1]))continue;done.add(e[1]);q.push({nodes:[...r.nodes,e[1]],edges:[...r.edges,e]})}}return null
+ if(!a||!b||a===b)return null;
+ const queue=[a],prev=new Map([[a,null]]);
+ for(let i=0;i<queue.length&&!prev.has(b);i++){
+   for(const e of outL(queue[i])){
+     if((uncertain(e)&&!guess)||prev.has(e[1]))continue;
+     prev.set(e[1],e);queue.push(e[1])
+   }
+ }
+ if(!prev.has(b))return null;
+ const path=[b],steps=[];
+ while(path.at(-1)!==a){
+   const edge=prev.get(path.at(-1));
+   steps.push(edge);path.push(edge[0])
+ }
+ return {nodes:path.reverse(),edges:steps.reverse()}
 }
 function pathDialog(start){
- const options=ids.map(id=>'<option value="'+id+'">'+item(id).name+' · '+item(id).desc+'</option>').join('');
- modal('查找引用路径','<p>沿箭头方向查找两个对象之间最短的引用链。</p><div class="pathStep">起点 <select id="from" class="grow">'+options+'</select></div><div class="pathStep">终点 <select id="to" class="grow">'+options+'</select></div><div class="bt"><label class="row sm"><input type="checkbox" id="possible">包含可能关联</label><button id="swap" class="soft">交换起终点</button></div><div class="box sm" id="routeHint"></div><button id="trace" class="primary">在画布中显示</button>');
- $('from').value=ids.includes(start)?start:'trigger';$('to').value=start==='open'?'event':'open';let result;
- function calc(){result=findPath($('from').value,$('to').value,$('possible').checked);let same=$('from').value===$('to').value;$('trace').disabled=!result||same;html('routeHint',same?'请选择不同的对象':result?'<span style="overflow-wrap:anywhere">'+result.nodes.map(id=>item(id).name).join('  →  ')+'</span>':'示例中没有这个方向的路径，可交换起点和终点。')}
- ['from','to','possible'].forEach(k=>$(k).onchange=calc);action('swap',()=>{let a=$('to').value;$('to').value=$('from').value;$('from').value=a;calc()});calc();
- action('trace',()=>{remember();closePop();mode=0;route=result;sel=root=result.nodes[0];activeEdge=null;hidden.clear();px=py=0;z=1;render()})
+ const field=(id,label)=>'<div class="pathStep"><span>'+label+'</span><div class="grow">'+(live?'<input class="box" placeholder="筛选文件、类型或路径" id="'+id+'Query">':'')+'<select id="'+id+'" aria-label="'+label+'"></select></div></div>';
+ modal('查找引用路径','<p>沿引用方向在整个索引中查找最短路径。画布筛选不限制搜索范围。</p>'+field('from','起点')+field('to','终点')+
+   '<div class="bt"><label class="row sm"><input type="checkbox" id="possible">包含'+(live?'路径字面量线索':'可能关联')+'</label><button id="swap" class="soft">交换起终点</button></div><div class="box sm" id="routeHint"></div><button id="trace" class="primary">在画布中显示</button>');
+ let result;
+ function fill(id,selected){
+   const q=$(id+'Query')?.value||'';
+   let list=matchesFor(ids,q);
+   if(live&&!q&&id==='to'&&$('from').value)list=[...new Set([...outL($('from').value).map(e=>e[1]),...list])];
+   if(selected)list=[selected,...list.filter(x=>x!==selected)];
+   html(id,list.slice(0,120).map(k=>'<option value="'+k+'">'+item(k).name+' · '+(live?item(k).path:item(k).desc)+'</option>').join('')+
+    (list.length>120?'<option disabled>共 '+list.length+' 项，请输入关键词缩小范围</option>':''));
+ }
+ function calc(){
+   const a=$('from').value,b=$('to').value;
+   result=findPath(a,b,$('possible').checked);
+   $('trace').disabled=!result;
+   let hint=!a||!b?'没有匹配的文件':a===b?'请选择不同的对象':'此方向未找到路径，可交换起终点或检查线索选项。';
+   if(result){
+     const n=result.edges.length;
+     hint=n+' 步'+(result.edges.some(uncertain)?' · 含待确认线索':'')+'<br>'+result.nodes.slice(0,30).map(id=>item(id).name).join(' → ')+(n>=30?' …':'')
+   }
+   html('routeHint','<span style="overflow-wrap:anywhere">'+hint+'</span>')
+ }
+ fill('from',start);fill('to',live?outL(start).find(e=>!uncertain(e))?.[1]||ids.find(id=>id!==start):start==='open'?'event':'open');
+ for(const key of ['from','to']){
+   $(key).onchange=calc;
+   if(live)$(key+'Query').oninput=()=>{fill(key);calc()}
+ }
+ $('possible').onchange=calc;
+ action('swap',()=>{
+   const a=$('from').value,b=$('to').value;
+   if(live)$('fromQuery').value=$('toQuery').value='';
+   fill('from',b);fill('to',a);calc()
+ });
+ calc();
+ action('trace',()=>{if(!result)return;remember();closePop();mode=0;route=result;sel=root=result.nodes[0];activeEdge=null;adjacentPage=0;hidden.clear();px=py=0;z=1;render()})
 }
-action('path',pathDialog);
+action('path',()=>pathDialog(ids.includes(sel)?sel:'door'));
 action('filter',()=>{
  modal('关系筛选','<p>选择画布显示的连线类型，底部图例也能直接开关。</p><div class="box" style="flex-wrap:wrap">'+colors.map(i=>'<label class="row" style="padding:5px;color:'+K[i][1]+'"><input type="checkbox" data-key="'+i+'" '+(hidden.has(i)?'':'checked')+'>'+K[i][0]+'</label>').join('')+'</div><div class="row"><button id="useFilter" class="primary">应用</button><button id="noFilter" class="soft">显示全部</button></div>');
- action('useFilter',()=>{hidden=new Set(all('[data-key]:not(:checked)').map(b=>+b.dataset.key));activeEdge=null;closePop();render()});action('noFilter',()=>{hidden.clear();activeEdge=null;closePop();render()})
+ action('useFilter',()=>{if(!route)adjacentPage=0;hidden=new Set(all('[data-key]:not(:checked)').map(b=>+b.dataset.key));activeEdge=null;closePop();render()});action('noFilter',()=>{if(!route)adjacentPage=0;hidden.clear();activeEdge=null;closePop();render()})
 });
 const side=(k,on)=>{app.classList.toggle(k+'Off',on);transform()};
 action('hideLeft',()=>side('left',true));action('showLeft',()=>{side('left',false);if(compact)side('right',true)});action('hideRight',()=>side('right',true));action('showRight',()=>{side('right',false);if(compact)side('left',true)});
@@ -377,7 +830,10 @@ $('stage').onpointermove=e=>{if(!$('stage').hasPointerCapture(e.pointerId))retur
 $('stage').addEventListener('wheel',e=>{e.preventDefault();let r=$('stage').getBoundingClientRect(),q=+app.style.zoom;zoom(e.deltaY>0?-.1:.1,(e.clientX-r.left-r.width/2)/q,(e.clientY-r.top-r.height/2)/q+14)},{passive:false});
 action('map',e=>{let r=$('map').getBoundingClientRect();z=max(1.2,z);let k=min(($('stage').clientWidth-20)/W,($('stage').clientHeight-105)/H)*z;px=(.5-(e.clientX-r.left)/r.width)*W*k;py=(.5-(e.clientY-r.top)/r.height)*H*k;transform()});
 let graphKeys={graphFind:'Ctrl+K',graphAlt:'/',graphFull:'F',graphReset:'0',escape:'Escape'}
+let blueprint;
+ /* BLUEPRINT_LOGIC */
 function graphAction(id){
+ if(!$('bpView').hidden&&blueprint.handleKey(id))return;
  if(id==='escape'){if($('pop').style.display==='flex')closePop();else if(focusState)fullscreen();else if(activeEdge!=null)choose(sel);else if(route)restore(trail,future);else reset();return}
  if($('pop').style.display==='flex')return
  if(['graphFind','graphAlt','find','findAlt'].includes(id))search()
@@ -387,18 +843,72 @@ function graphAction(id){
 }
 window.addEventListener('message',e=>{
  if(e.source!==parent)return
+ if(e.data?.blueprint)return blueprint?.receive(e.data.blueprint);
+ if(e.data?.excerpt)return showCode(e.data.excerpt);
+ if(live&&e.data?.codeOpened?.index===live.id){
+   const {node,line}=e.data.codeOpened;
+   return note('已请求 VS Code 打开 '+live.nodes[node].name+' · 第 '+line+' 行')
+ }
+ if(e.data?.graphProgress||e.data?.graphError||Object.hasOwn(e.data||{},'graphResult'))return scanEvent(e.data);
  if(e.data?.graphKeys){graphKeys=e.data.graphKeys;document.querySelector('#find kbd').textContent=graphKeys.graphFind}
  else if(e.data?.action)graphAction(e.data.action)
 })
 document.addEventListener('keydown',e=>{
  if(e.isComposing||e.metaKey)return
  if(e.key==='Escape'&&$('pop').style.display==='flex'){closePop();return}
+ if(!$('bpView').hidden&&e.key==='Escape'){e.preventDefault();blueprint.close();return}
  if(e.target.matches('input,select,textarea'))return
  const key=(e.ctrlKey?'Ctrl+':'')+(e.altKey?'Alt+':'')+(e.shiftKey?'Shift+':'')+(e.key===' '?'Space':e.key.length===1?e.key.toUpperCase():e.key)
  const id=Object.keys(graphKeys).find(id=>graphKeys[id]===key)
  if(id){e.preventDefault();graphAction(id)}
 });
 addCss(`
+#app [hidden]{display:none!important}
+#progress{position:absolute;left:50%;transform:translateX(-50%);bottom:60px;z-index:45;padding:9px 16px;box-shadow:0 4px 24px #0006;border:1px solid #45456a;background:#20243a;border-radius:10px;white-space:nowrap}
+#openUE{color:#d0c3ff;border-color:#4c436a;background:#29243f;flex:none}
+#openUE:hover{background:#3a3256}
+#app header{gap:10px}
+#app header nav{gap:clamp(5px,1.2vw,20px)}
+#app #dialog .bt{gap:12px}
+#app #dialog pre{max-height:50vh;overflow:auto;overflow-wrap:anywhere}
+#app #dialog:has(pre){width:min(840px,90%)}
+#app #dialog .codeLine{min-height:1.9em}
+#app.local .node .nodeTop .cut{font-size:17px!important}
+#app.local .node.root .nodeTop .cut{font-size:18px!important}
+#app.local .nodeDesc,#app.local .rootMeta{font-size:14px}
+#app.local .label{font-size:14px}
+#app.local #sample{min-width:34px}
+#app.local #sample .hint{display:inline}
+#app #hud button{min-width:24px}
+#app.local #progressText{max-width:460px}
+#app.local .unit .bt h3{max-width:100%}
+#app #legend button{flex:none}
+#app #info h3,#app #info p{overflow-wrap:anywhere}
+#app #dialog .between{display:flex;align-items:center;justify-content:space-between}
+#app #dialog .between h2{overflow-wrap:anywhere}
+#app .titleName{overflow-wrap:anywhere;display:block}
+#app .unit .row .rel{min-width:0;flex:1}
+#app .mini{white-space:pre-line;overflow-wrap:anywhere;user-select:text}
+#app #dialog .mini{font-size:12px;color:#aab5cd;line-height:1.7;margin:10px 0}
+.missingRef{width:100%;align-items:flex-start;flex-direction:column;white-space:normal;overflow-wrap:anywhere;text-align:left;background:#101622;margin-bottom:6px}
+.missingRef>*{max-width:100%}
+#relMatches{max-height:47vh;overflow:auto;margin-bottom:12px}
+#dialog summary{cursor:pointer;color:#f0bb81}
+#dialog details{margin:14px 0}
+#dialog input[type=checkbox]{width:auto}
+#dialog .pathStep select{min-width:0}
+#app #dialog .pathStep input{margin:0 0 4px;padding:6px 10px}
+#app #dialog .pathStep span{flex:none}
+#app .nodeDesc{white-space:nowrap;overflow:hidden;margin-right:10px}
+#app .nodeDesc em,#app .nodeDesc span{flex:none}
+#app .nodeDesc b{font-weight:400}
+#app #legend{overflow-x:auto}
+#app .nodeTop .cut{min-width:0}
+#app #info .infoNote{overflow-wrap:anywhere}
+#app .matchInfo{display:block;text-align:left}
+#app .matchInfo small{margin-top:2px;display:block}
+#app .chosen{background:#333650}
+#app .localNote{margin:12px 0 2px;padding:10px;background:#24283b;border-radius:7px;font-size:12px;color:#bbc6df}
 #app.narrow{--right:256px;--left:211px}
 #app.narrow .node .nodeDesc{font-size:14px}
 #app .node .nodeDesc em{font-size:13px}#app.narrow .node .nodeDesc em,#app.narrow .label{font-size:14px}
@@ -408,6 +918,12 @@ addCss(`
 #app.narrow .node.root .nodeTop .cut{font-size:19px!important}
 #app.narrow .node.root.wideName .nodeTop .cut{font-size:16px!important}
 #app.narrow .unit .row .soft{padding:6px 8px}
+#codeAt{display:block;margin-top:11px;width:100%;font:inherit;font-size:12px;color:#c8d5ed;padding:7px;background:#111622;border:1px solid #343d52;border-radius:6px}
+#codeAt:focus{outline:1px solid var(--p)}
+#info .codeActions{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+#openCode,#evidenceVS,#excerptVS{white-space:nowrap}
+#dialog .codeHeading{gap:8px;margin-bottom:8px}
+#dialog .codeHeading .mini{flex:1;min-width:0;overflow-wrap:anywhere}
 #app .bpNode{display:flex;flex-direction:column;gap:0;align-items:stretch;justify-content:flex-start}
 #app .bpNode .bpTop{height:40px}
 #app .bpNode .bpSub{flex:1}

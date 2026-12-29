@@ -25,7 +25,7 @@ internal static class Program {
             return 0;
         }
         try{
-            using var window=new MainWindow(test);
+            using var window=new MainWindow(test,args is ["--graph",var project]?project:null);
             var registration=ThreadPool.RegisterWaitForSingleObject(activate,(_,_)=>{
                 if(window.IsHandleCreated&&!window.IsDisposed)window.BeginInvoke((Action)window.BringForward);
             },null,-1,false);
@@ -54,7 +54,8 @@ internal sealed partial class MainWindow:Form {
     readonly string? samples=null;
     readonly string data;
     internal int ExitCode {get;private set;}
-    CancellationTokenSource? pendingList;
+    CancellationTokenSource? pendingList,graphJob;
+    UeGraph? analyzed;
     bool copying,loaded;
     readonly Updater updates=new();
     bool updateReady,confirmedExit;
@@ -66,7 +67,19 @@ internal sealed partial class MainWindow:Form {
     }
     [DllImport("dwmapi.dll")]
     static extern int DwmSetWindowAttribute(IntPtr h,int key,ref int value,int size);
-    internal MainWindow(bool isTest){
+    readonly string? launchProject;
+    string GraphHistory=>Path.Combine(data,"LastGraph.txt");
+    string? LastProject(){
+        if(test)return null;
+        if(launchProject!=null)return launchProject;
+        try{
+            if(File.Exists(GraphHistory)&&new FileInfo(GraphHistory).Length<=32768)
+                return File.ReadAllText(GraphHistory);
+        }catch(Exception ex)when(ex is IOException or UnauthorizedAccessException){}
+        return null;
+    }
+    internal MainWindow(bool isTest,string? project=null){
+        launchProject=project;
         test=isTest;
         data=test?PrepareTest():LocalData();
         if(!test&&Program.TrialBuild){
@@ -106,7 +119,7 @@ internal sealed partial class MainWindow:Form {
                 }
                 if(!copying&&!IsDisposed){confirmedExit=true;Close();}
             }
-            else {pendingList?.Cancel();sizeJob?.Cancel();watch?.Dispose();StopReaders();}
+            else {pendingList?.Cancel();graphJob?.Cancel();sizeJob?.Cancel();watch?.Dispose();StopReaders();}
         };
         FormClosed+=(_,e)=>{
             if(updateReady&&confirmedExit&&e.CloseReason==CloseReason.UserClosing&&updates.Staged is string id&&(!updates.Automatic||ws.State.InstallUpdates)){
@@ -124,6 +137,9 @@ internal sealed partial class MainWindow:Form {
         using var r=new StreamReader(stream,Encoding.UTF8);
         return r.ReadToEnd();
     }
+    static string GraphPage()=>Resource("Graph")
+        .Replace("/* BLUEPRINT_STYLE */",Resource("Blueprint","css"))
+        .Replace("/* BLUEPRINT_LOGIC */",Resource("Blueprint","js"));
     async Task StartAsync(){
         try{
             var options=new CoreWebView2EnvironmentOptions("--disable-background-networking --disable-component-update --disk-cache-size=33554432");
@@ -221,7 +237,13 @@ internal sealed partial class MainWindow:Form {
                 DwmSetWindowAttribute(Handle,20,ref dark,sizeof(int));
                 return true;
             }
-            case "init":return new{snapshot=ws.Snapshot(),test,samples,trial=Program.TrialBuild&&!test,update=updates.Info,openExtensions=OpenExtensions};
+            case "init":return new{snapshot=ws.Snapshot(),test,samples,trial=Program.TrialBuild&&!test,update=updates.Info,openExtensions=OpenExtensions,
+                launchGraph=launchProject!=null,restoreGraph=LastProject()!=null};
+            case "graphShown":{
+                if(!test&&!Program.TrialBuild&&analyzed!=null&&analyzed.Id==a.S("index"))
+                    Text=$"Nexus Studio · {analyzed.Name} · C++ {analyzed.Nodes.Count(n=>n.Type=="code")} 个文件";
+                return true;
+            }
             case "updateReady":
             case "checkUpdate":
             case "downloadUpdate":
@@ -234,7 +256,61 @@ internal sealed partial class MainWindow:Form {
                 }
                 _=updates.Run(cmd=="downloadUpdate",cmd=="updateReady"&&ws.State.InstallUpdates,()=>Reply(new{update=updates.Info}));
                 return true;
-            case "demo":return Resource(a.S("page")=="light"?"Lighting":"Graph");
+            case "demo":return a.S("page")=="light"?Resource("Lighting"):GraphPage();
+            case "graphScan":{
+                if(graphJob!=null)throw new IOException("工程分析正在进行");
+                using var job=new CancellationTokenSource();
+                graphJob=job;
+                try{
+                    string project;
+                    if(a.B("refresh"))project=analyzed?.ProjectPath??throw new IOException("请先选择 UE 工程");
+                    else if(test)project=Environment.GetEnvironmentVariable("NEXUS_GRAPH_PROJECT")??Path.Combine(TestRoots[0],"Graph.uproject");
+                    else if(a.B("restore"))project=LastProject()??throw new IOException("请重新选择 UE 工程");
+                    else{
+                        await Task.Yield();
+                        using var picker=new OpenFileDialog{Title="只读分析 UE 工程",Filter="Unreal Engine 工程 (*.uproject)|*.uproject",RestoreDirectory=true};
+                        if(picker.ShowDialog(this)!=DialogResult.OK)return null;
+                        project=picker.FileName;
+                    }
+                    var progress=new Progress<string>(message=>{if(graphJob==job)Reply(new{graphProgress=message});});
+                    var next=await Task.Run(()=>UeGraph.Scan(project,job.Token,progress),job.Token);
+                    job.Token.ThrowIfCancellationRequested();
+                    if(!test){
+                        try{File.WriteAllText(GraphHistory,next.ProjectPath);}
+                        catch(Exception ex)when(ex is IOException or UnauthorizedAccessException){next.Warnings.Add("无法保存上次打开的工程路径");}
+                    }
+                    return analyzed=next;
+                }catch(OperationCanceledException){throw new IOException("已取消工程分析");}
+                finally{graphJob=null;}
+            }
+            case "graphCancel":graphJob?.Cancel();return true;
+            case "blueprint":
+            case "graphVsCode":
+            case "graphExcerpt":
+            case "graphLocate":{
+                var graph=analyzed;
+                if(graph==null||graph.Id!=a.S("index")||!a.TryGetProperty("node",out var number)||!number.TryGetInt32(out int node))
+                    throw new IOException("图谱节点已失效");
+                if(cmd=="blueprint")return await Task.Run(()=>UeBlueprint.Read(graph,node));
+                if(cmd=="graphVsCode"){
+                    if(!a.TryGetProperty("line",out var position)||!position.TryGetInt32(out int requested))
+                        throw new IOException("无效的源码行号");
+                    var location=await Task.Run(()=>graph.CodeLocation(node,requested));
+                    if(analyzed!=graph)throw new IOException("图谱已更新，请重新选择文件");
+                    if(test)testCodeLocation=location;
+                    else VsCode.Open(location);
+                    return new{index=graph.Id,node,line=location.Line,column=location.Column};
+                }
+                if(cmd=="graphExcerpt"){
+                    int line=a.GetProperty("line").GetInt32();
+                    if(line!=1&&!graph.Links.Any(e=>(e.From==node&&e.Line==line)||(e.To==node&&e.DeclarationLine==line)))
+                        throw new IOException("无对应的源码行号");
+                    return await Task.Run(()=>graph.Excerpt(node,line));
+                }
+                if(test)throw new IOException("自测不操作外部应用");
+                Explorer(graph.Locate(node),true);
+                return true;
+            }
             case "layout":ws.SaveLayout(a);return true;
             case "note":ws.Note(path,a.S("value"));break;
             case "remember":ws.Remember(ws.Check(path));break;

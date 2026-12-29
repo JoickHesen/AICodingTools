@@ -6,6 +6,7 @@ internal sealed partial class MainWindow {
     static readonly string Lab=Environment.GetEnvironmentVariable("NEXUS_STUDIO_TEST_ROOT")
         ?? Path.Combine(Path.GetTempPath(),"NexusStudio","SelfCheck");
     string[] TestRoots=[];
+    (string Folder,string File,int Line,int Column)? testCodeLocation;
     readonly DataObject testClipboard=new();
     // Hidden desktop checks should not take keyboard focus from the user.
     protected override bool ShowWithoutActivation=>test;
@@ -182,6 +183,315 @@ internal sealed partial class MainWindow {
         }
         try{
             await WaitFor("typeof ready!=='undefined'&&ready");
+            if(Environment.GetEnvironmentVariable("NEXUS_GRAPH")=="1"){
+                bool synthetic=Environment.GetEnvironmentVariable("NEXUS_GRAPH_PROJECT")==null;
+                if(synthetic){
+                    string root=TestRoots[0];
+                    var code=Directory.CreateDirectory(Path.Combine(root,"Source","Graph")).FullName;
+                    var assets=Directory.CreateDirectory(Path.Combine(root,"Content")).FullName;
+                    File.WriteAllText(Path.Combine(root,"Graph.uproject"),"""{"FileVersion":3,"EngineAssociation":"5.8"}""");
+                    File.WriteAllText(Path.Combine(code,"Base.h"),"UCLASS() class GRAPH_API UBase {};");
+                    File.WriteAllText(Path.Combine(code,"Child&amp;Leaf.h"),"""
+                        #include "Base.h"
+                        UCLASS() class GRAPH_API UChild : public UBase { void Run(); };
+                        """);
+                    File.WriteAllText(Path.Combine(code,"Child.cpp"),"""
+                        // #include "Base.h"
+                        #include "Child&amp;Leaf.h"
+                        /* UBase::Fake() {} */
+                        void UChild::Run() { auto P=TEXT("/Game/Broken.Broken"); }
+                            void UChild::Stop() {}
+                        """);
+                    File.WriteAllText(Path.Combine(assets,"Broken.uasset"),"invalid package");
+                }
+                // The original empty iframe predates Verify. Reattach the same element so its
+                // listeners and sandbox stay intact while WebView2 exposes the new frame.
+                CoreWebView2Frame? frame=null;
+                void OnFrame(object? sender,CoreWebView2FrameCreatedEventArgs e)=>frame=e.Frame;
+                view.FrameCreated+=OnFrame;
+                try{
+                    await Eval("""
+                        (()=>{
+                            const f=$('graphFrame'), host=f.parentNode, next=f.nextSibling;
+                            f.remove();host.insertBefore(f,next);
+                        })()
+                        """);
+                    await Eval("show(1)");
+                    await WaitFor("displayedPage===1&&!graphLoading&&$('graphFrame').offsetWidth");
+                }finally{view.FrameCreated-=OnFrame;}
+                var graphFrame=frame??throw new Exception("Missing graph iframe");
+                Task<string> GraphEval(string script)=>graphFrame.ExecuteScriptAsync(script);
+                Ok(await GraphEval("location.href==='about:srcdoc'&&!!document.getElementById('openUE')")=="true","graph controls in srcdoc");
+                if(synthetic)await GraphEval("$('openUE').click()");
+                else await Eval("scanGraph({restore:true})");
+                for(int i=0;i<600;i++){
+                    if(analyzed!=null&&await Eval("!graphBusy")=="true"&&await GraphEval("!!live?.name")=="true")break;
+                    if(i>10&&analyzed==null&&await Eval("!graphBusy")=="true")break;
+                    await Task.Delay(150);
+                }
+                var index=analyzed??throw new Exception("Graph scan failed "+await GraphEval("document.body.innerText.slice(-500)"));
+                lines.Add($"Graph {index.Name}, nodes={index.Nodes.Count}, edges={index.Links.Count}, parsed={index.Parsed}/{index.Packages}, warnings={index.WarningCount}, unresolved={index.Unresolved}");
+                lines.AddRange(index.Links.GroupBy(e=>e.Kind).Select(g=>$"{g.Key} {g.Count()}"));
+                lines.AddRange(index.Nodes.GroupBy(n=>n.Type).Select(g=>$"files {g.Key} {g.Count()}"));
+                lines.AddRange(index.Warnings.Take(5));
+                lines.AddRange(index.MissingLinks.Take(10).Select(m=>$"UNMATCHED {m.Kind} {index.Nodes[m.From].Path} -> {m.Target}"));
+                Ok(await GraphEval($"live.id==='{index.Id}'&&live.nodes.length==={index.Nodes.Count}&&live.links.length==={index.Links.Count}")=="true","renderer received scan");
+                var src=index.Nodes.Where(n=>n.Type=="code").ToArray();
+                lines.Add($"C++ files {src.Length}, plugin files {src.Count(n=>n.Path.StartsWith("Plugins/"))}, physical lines {src.Sum(n=>(long)n.Lines)}");
+                if(!synthetic&&src.Length>0){
+                    Ok(await GraphEval($"mode===1&&live.modules.reduce((sum,g)=>sum+g.list.length,0)==={src.Length}&&live.sourceLines==={src.Sum(n=>(long)n.Lines)}")=="true","project startup displays complete C++ inventory");
+                    await Capture("SourceOverview");
+                    await GraphEval("$('mode0').click()");
+                }
+                int NodeId(string name)=>index.Nodes.FindIndex(n=>n.Name==name);
+                bool HasLink(string a,string b,string kind,int line=0)=>index.Links.Any(e=>
+                    e.From==NodeId(a)&&e.To==NodeId(b)&&e.Kind==kind&&e.Line==line);
+                int start=-1,target=-1,via=-1;
+                if(synthetic){
+                    Ok(index.Nodes.Count==4&&index.Parsed==0&&index.Packages==1&&index.WarningCount>0,"bad package isolated");
+                    Ok(HasLink("Child.cpp","Child&amp;Leaf.h","include",2)&&HasLink("Child.cpp","Child&amp;Leaf.h","defines",4)
+                        &&HasLink("Child&amp;Leaf.h","Base.h","inherits",2)&&HasLink("Child.cpp","Broken.uasset","literal",4),"C++ relationships with source lines");
+                    Ok(!index.Links.Any(e=>e.From==NodeId("Child.cpp")&&e.To==NodeId("Base.h")),"commented include and definition ignored");
+                    start=NodeId("Child.cpp");via=NodeId("Child&amp;Leaf.h");target=NodeId("Base.h");
+                }else if(index.Name=="WDesignd_DisplayRoom"){
+                    Ok(HasLink("BP_CarryBeads.uasset","PilgrimInventory.h","parent"),"BP_CarryBeads links to native declaration");
+                    Ok(HasLink("WBP_Inventory.uasset","TempleVisitWidgets.h","parent"),"WBP_Inventory links to native declaration");
+                    Ok(HasLink("DA_AmberBeads.uasset","BP_CarryBeads.uasset","import")
+                        &&HasLink("BP_CarryBeads.uasset","SM_PrayerBeads.uasset","import"),"data asset to blueprint to mesh via imports");
+                    Ok(HasLink("DA_AmberBeads.uasset","PilgrimInventory.h","class"),"native data asset class to header");
+                    start=NodeId("BP_CarryBeads.uasset");target=via=NodeId("PilgrimInventory.h");
+                    Ok(index.Nodes[start].Type=="bp"&&index.Nodes[NodeId("WBP_Inventory.uasset")].Type=="bp"
+                        &&HasLink("PilgrimInventory.h","UIDataTypes.h","include",7),"blueprint types and second hop");
+                }
+                if(start>=0){
+                    Ok(await GraphEval($$"""
+                        (()=>{
+                            choose('u{{start}}',true);
+                            const neighbor=document.querySelector('[data-object="u{{via}}"]');
+                            return !!neighbor&&neighbor.textContent.includes(live.nodes[{{via}}].name);
+                        })()
+                        """)=="true","focused graph has expected neighbor and literal filename");
+                    await Capture("GraphNetwork");
+                    Ok(await GraphEval("""
+                        (()=>{
+                            const i=edges.findIndex(e=>e[6]||e[7]);
+                            if(i<0)return false;
+                            document.querySelector('[data-link="'+i+'"]').click();
+                            $('evidenceCode').click();
+                            return $('ititle').textContent==='关系依据';
+                        })()
+                        """)=="true","edge evidence provides a source link");
+                    for(int i=0;i<50&&await GraphEval("!!document.querySelector('#dialog .marked')")!="true";i++)await Task.Delay(60);
+                    Ok(await GraphEval("document.querySelector('#dialog .marked').textContent.includes('"+(synthetic?"#include":"UPilgrimCarryBehavior")+"')")=="true","actual C++ line highlighted");
+                    await Capture("GraphCode");
+                    async Task VerifyEditor(string script,int node,int line,string label){
+                        testCodeLocation=null;
+                        await GraphEval(script);
+                        for(int i=0;i<60&&testCodeLocation==null;i++)await Task.Delay(50);
+                        var location=testCodeLocation??throw new Exception("Missing editor request "+label);
+                        var info=VsCode.StartInfo(@"C:\Program Files\Microsoft VS Code\Code.exe",location);
+                        Ok(location.Folder==Path.GetDirectoryName(index.ProjectPath)&&location.File==index.Locate(node)&&
+                            location.Line==line&&location.Column>=1&&!info.UseShellExecute&&info.ArgumentList.SequenceEqual(
+                            new[]{location.Folder,"--goto",$"{location.File}:{line}:{location.Column}"}),label);
+                        lines.Add($"VS Code {index.Nodes[node].Path}:{location.Line}:{location.Column}");
+                    }
+                    var relation=index.Links.First(e=>e.From==start&&e.To==via&&(e.Line>0||e.DeclarationLine>0));
+                    int nodeAt=relation.Line>0?start:via;
+                    int exact=relation.Line>0?relation.Line:relation.DeclarationLine;
+                    await VerifyEditor("$('excerptVS').click()",nodeAt,exact,"highlighted snippet opens at its exact line");
+                    await VerifyEditor("closePop();$('evidenceVS').click()",nodeAt,exact,"evidence opens project and source line");
+                    int fileNode=synthetic?start:NodeId("DharmaListening.cpp");
+                    if(fileNode<0)fileNode=via;
+                    int preferred=index.Nodes[fileNode].PreferredLine;
+                    Ok(synthetic?preferred==4:preferred>1,"implementation defaults to a definition");
+                    await GraphEval($"choose('u{fileNode}',true);$('info').scrollTop=$('info').scrollHeight");
+                    Ok(await GraphEval("$('openCode').textContent.trim()==='在 VS Code 打开'&&!!$('codeAt')")=="true","VS Code action and source positions in file info");
+                    if(synthetic){
+                        Ok(await GraphEval("!!Array.from($('codeAt').options).find(o=>o.value==='5'&&o.textContent.includes('UChild::Stop()'))")=="true","multiple definitions from the same class remain selectable");
+                        Ok(index.CodeLocation(fileNode,5).Column==5,"indentation-aware VS Code column");
+                    }
+                    await GraphEval("$('toast').style.opacity=0");
+                    await Capture("GraphVsCode");
+                    await VerifyEditor("$('openCode').click()",fileNode,preferred,"file info opens a meaningful location");
+                    int selectedLine=index.Links.First(e=>e.From==fileNode&&e.Line>0&&e.Line!=preferred).Line;
+                    await VerifyEditor($"$('codeAt').value='{selectedLine}';$('openCode').click()",fileNode,selectedLine,"chosen line overrides file default");
+                    bool Reject(int id,int at){
+                        try{index.CodeLocation(id,at);return false;}
+                        catch(IOException){return true;}
+                    }
+                    Ok(Reject(-1,1)&&Reject(index.Nodes.FindIndex(n=>n.Type!="code"),1)&&Reject(fileNode,int.MaxValue)
+                        &&Reject(fileNode,-1)&&(!synthetic||Reject(fileNode,3)),"reject invalid nodes, assets and non-indexed lines");
+                    await GraphEval($"choose('u{start}',true);");
+                    Ok(await GraphEval($$"""
+                        (()=>{
+                            $('path').click();
+                            if($('from').value!=='u{{start}}')return false;
+                            $('to').value='u{{target}}';$('to').dispatchEvent(new Event('change'));
+                            if($('trace').disabled)return false;
+                            $('trace').click();
+                            return ['u{{start}}','u{{via}}','u{{target}}'].every(id=>document.querySelector('[data-object="'+id+'"]'));
+                        })()
+                        """)=="true",synthetic?"toolbar traces two hops from selection":"toolbar traces selected blueprint to native header");
+                    await Capture("GraphPath");
+                    Ok(await GraphEval($"choose('u{via}',true);$('mode3').click();mode===3&&!!document.querySelector('[data-object=\"u{via}\"]')")=="true","impact analysis of selected header");
+                    await Capture("GraphImpact");
+                    Ok(await GraphEval("""
+                        (()=>{
+                            $('changeDepth').click();
+                            if(depth!==3)return false;
+                            $('find').click();
+                            const query=live.name==='Graph'?'Base.h':'UPilgrimCarryBehavior';
+                            $('q').value=query;$('q').dispatchEvent(new Event('input'));
+                            const ok=!!document.querySelector('[data-query]');
+                            closePop();return ok;
+                        })()
+                        """)=="true","third level and search respond");
+                    Ok(await GraphEval("""
+                        (()=>{
+                            switchMode(0);
+                            const before=edges.length;
+                            document.querySelector('[data-color]').click();
+                            const filtered=hidden.size===1&&edges.every(e=>!hidden.has(e[2]));
+                            $('filter').click();$('noFilter').click();
+                            return filtered&&!hidden.size&&edges.length===before;
+                        })()
+                        """)=="true","legend and filter reset");
+                    await GraphEval("$('sample').click()");
+                    await Capture("GraphSummary");
+                    await GraphEval("closePop()");
+                }else await Capture("GraphNetwork");
+                Ok(await GraphEval("$('sample').click();$('demoIndex').click();!!document.querySelector('[data-object=\"door\"]')")=="true","return to sample");
+                Ok(await GraphEval("""
+                    (()=>{
+                        if($('info').querySelectorAll('[data-ref]').length!==9)return false;
+                        choose('open');$('path').click();
+                        if($('from').value!=='open')return false;
+                        closePop();choose('door');$('path').click();$('to').value='can';$('to').dispatchEvent(new Event('change'));$('trace').click();
+                        if(!$('info').querySelector('[data-ref="can"]'))return false;
+                        $('endroute').click();$('sample').click();$('lastUE').click();
+                        return !!live?.id;
+                    })()
+                    """)=="true","demo count, path start, hidden successor and switch back");
+                Ok(await Eval("!window.lastError&&!graphBusy")=="true","host settled");
+                if(synthetic){
+                    var a=Guid.NewGuid();var b=Guid.NewGuid();var c=Guid.NewGuid();
+                    var pins=new Dictionary<int,UePin[]>{
+                        [1]=[new(a,"then",true,"exec",[(2,b),(2,c),(3,b)])],
+                        [2]=[new(b,"execute",false,"exec",[(1,a)]),new(c,"ignored",false,"exec",[])]
+                    };
+                    var wires=UeBlueprint.Connect([new(1,"","","",0,0,false,[]),new(2,"","","",0,0,false,[])],pins,out int rejected);
+                    Ok(wires is [{From:1,To:2,Exec:true}]&&rejected==2,"pin GUIDs, missing peer and one-way references");
+                }
+                int blueprintId=NodeId("BP_DRoomPlayerController.uasset");
+                if(index.Name=="WDesignd_DisplayRoom"&&blueprintId>=0){
+                    async Task OpenBlueprint(int node){
+                        await GraphEval($"choose('u{node}',true);$('nodeLogic').click()");
+                        for(int i=0;i<80;i++){
+                            if(await GraphEval("!$('bpView').hidden&&!$('bpAsset').disabled")=="true")return;
+                            await Task.Delay(100);
+                        }
+                        throw new Exception("Node view did not load "+await GraphEval("$('bpView').innerText.slice(0,400)"));
+                    }
+                    await OpenBlueprint(blueprintId);
+                    Ok(await GraphEval("!!$('bpList')&&$('bpList').textContent.includes('RefreshDetection')&&$('bpList').textContent.includes('ReceiveBeginPlay')")=="true","real Blueprint events loaded on demand");
+                    Ok(await GraphEval("""
+                        (()=>{
+                            const item=name=>all('[data-bpnode]').find(el=>el.querySelector('b').textContent===name)?.dataset.bpnode;
+                            const linked=(a,b)=>!!document.querySelector('[data-bpfrom="'+item(a)+'"][data-bpto="'+item(b)+'"]');
+                            return linked('ReceiveBeginPlay','DelayUntilNextFrame')&&linked('DelayUntilNextFrame','Branch');
+                        })()
+                        """)=="true","BeginPlay connects through next-frame delay to Branch");
+                    await Capture("BlueprintEntry");
+                    Ok(await GraphEval("""
+                        (()=>{
+                            $('bpAll').click();
+                            const branch=all('[data-bpitem]').find(x=>x.textContent.includes('Branch'));
+                            if(!branch)return false;
+                            branch.click();
+                            if(!$('bpInfo').textContent.includes('True')||!$('bpInfo').textContent.includes('False'))return false;
+                            $('bpTrace').click();$('bpData').click();
+                            const condition=$('bpInfo').querySelector('[data-data]');
+                            return condition?.textContent.includes('Condition')&&condition.textContent.includes('IsLocalPlayerController')
+                                &&!!document.querySelector('[data-bpfrom] path[stroke-dasharray]')&&$('bpData').getAttribute('aria-pressed')==='true';
+                        })()
+                        """)=="true","branch outputs, trace and data wires");
+                    await Capture("BlueprintBranch");
+                    Ok(await GraphEval("""
+                        (()=>{
+                            const dest=$('bpInfo').querySelector('button[data-dest]');
+                            if(!dest)return false;
+                            const id=dest.dataset.dest;
+                            dest.click();
+                            if($('bpNumber').textContent!=='#'+id)return false;
+                            $('bpPrev').click();
+                            $('bpQuery').value='RefreshDetection';$('bpQuery').dispatchEvent(new Event('input'));
+                            if(!all('[data-bpitem]').length)return false;
+                            $('bpGraph').selectedIndex=1;$('bpGraph').dispatchEvent(new Event('change'));
+                            return $('bpGraph').selectedIndex===1&&!!$('bpWorld');
+                        })()
+                        """)=="true","step through pins, backtrack, filter nodes and switch graph");
+                    await GraphEval("$('bpExit').click()");
+                    int skyId=NodeId("BP_GoodSky.uasset");
+                    if(skyId>=0){
+                        await OpenBlueprint(skyId);
+                        Ok(await GraphEval("""
+                            (()=>{
+                                const call=all('[data-bpitem]').find(el=>el.querySelector('.cut').textContent==='Init');
+                                if(!call)return false;
+                                call.click();
+                                const id=$('bpNumber').textContent;
+                                $('bpEnter')?.click();
+                                if($('bpGraph').title!=='Init'||!$('bpInfo').textContent.includes('K2Node_FunctionEntry'))return false;
+                                $('bpPrev').click();
+                                return $('bpNumber').textContent===id&&$('bpGraph').title==='EventGraph';
+                            })()
+                            """)=="true","jump to local function and return to the calling node");
+                        await GraphEval("$('bpExit').click()");
+                    }
+                    int animId=NodeId("ABP_MannequinsXR.uasset");
+                    if(animId>=0){
+                        await OpenBlueprint(animId);
+                        Ok(await GraphEval("""
+                            (()=>{
+                                const tab=$('bpGraph');
+                                tab.selectedIndex=[...tab.options].findIndex(item=>item.textContent.startsWith('AnimGraph '));
+                                if(tab.selectedIndex<0)return false;
+                                tab.dispatchEvent(new Event('change'));
+                                return $('bpData').disabled&&all('[data-bpfrom]').length===14&&all('[data-bpnode]').length===15
+                                    &&!$('bpStats').classList.contains('flowWarn');
+                            })()
+                            """)=="true","animation graph data links and pose nodes");
+                        await GraphEval("$('bpExit').click()");
+                    }
+                    await OpenBlueprint(NodeId("BP_CarryBeads.uasset"));
+                    Ok(await GraphEval("!!document.querySelector('.bpEmpty')&&$('bpBody').textContent.includes('没有找到')")=="true","data-only blueprint has no fabricated execution graph");
+                    Ok(await GraphEval("$('bpExit').click();$('bpView').hidden&&!$('layout').inert")=="true","exit to original network");
+                }
+                if(!synthetic&&Environment.GetEnvironmentVariable("NEXUS_GRAPH_REPORT")=="1"){
+                    // Web defaults escape '<' in project data, keeping the JSON inside the script.
+                    var json=JsonSerializer.Serialize(index,Json.Opt);
+                    var blueprints=new Dictionary<int,UeBlueprint>();
+                    int totalPins=0;
+                    foreach(var (node,id) in index.Nodes.Select((n,i)=>(n,i)).Where(v=>v.n.Type=="bp")){
+                        if(totalPins>=150000||blueprints.Count>=500)break;
+                        try{
+                            var bp=UeBlueprint.Read(index,id);
+                            blueprints.Add(id,bp);
+                            totalPins+=bp.Graphs.Sum(g=>g.Nodes.Sum(n=>n.Pins.Length));
+                            if(bp.Skipped+bp.Unverified>0)lines.Add($"PARTIAL {node.Name} skipped={bp.Skipped} unverified={bp.Unverified} {string.Join(" ",bp.Notices)}");
+                        }catch(Exception e)when(e is InvalidDataException or IOException or UnauthorizedAccessException or InvalidOperationException){
+                            lines.Add("UNAVAILABLE "+node.Name+" "+e.Message);
+                        }
+                    }
+                    var graphs=blueprints.Values.SelectMany(bp=>bp.Graphs).ToArray();
+                    lines.Add($"Blueprints {blueprints.Count}, with nodes {blueprints.Values.Count(bp=>bp.Graphs.Length>0)}, graphs {graphs.Length}, nodes {graphs.Sum(g=>g.Nodes.Length)}, pins {totalPins}, execution {graphs.Sum(g=>g.Links.Count(l=>l.Exec))}, data {graphs.Sum(g=>g.Links.Count(l=>!l.Exec))}");
+                    var snapshot=JsonSerializer.Serialize(blueprints,Json.Opt);
+                    var startAt=blueprints.ContainsKey(blueprintId)?$"choose('u{blueprintId}',true);blueprint.open({blueprintId});":"";
+                    var report=GraphPage().Replace("</script>","\nlastIndex="+json+";lastIndex.blueprints="+snapshot+";activateIndex(lastIndex);"+startAt+"\n</script>");
+                    File.WriteAllText(Path.Combine(Lab,"Graph.html"),report);
+                }
+                WriteResult("PASSED\n"+string.Join("\n",lines));return;
+            }
             if(Environment.GetEnvironmentVariable("NEXUS_PAGE_FADE")=="1"){
                 await view.CallDevToolsProtocolMethodAsync("Emulation.setEmulatedMedia","""{"features":[{"name":"prefers-reduced-motion","value":"no-preference"}]}""");
                 await Eval("""
