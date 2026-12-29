@@ -6,6 +6,10 @@ internal sealed partial class MainWindow {
     static readonly string Lab=Environment.GetEnvironmentVariable("NEXUS_STUDIO_TEST_ROOT")
         ?? Path.Combine(Path.GetTempPath(),"NexusStudio","SelfCheck");
     string[] TestRoots=[];
+    // Real project names belong to the local test lab, never to the distributed executable.
+    sealed record GraphFixture(string Project,string Blueprint,string NativeHeader,string Widget,string WidgetHeader,
+        string DataAsset,string Mesh,string IncludedHeader,int IncludeLine,string Symbol,string Implementation,
+        string Controller,string EventName,string FunctionBlueprint,string Animation);
     (string Folder,string File,int Line,int Column)? testCodeLocation;
     readonly DataObject testClipboard=new();
     // Hidden desktop checks should not take keyboard focus from the user.
@@ -247,21 +251,28 @@ internal sealed partial class MainWindow {
                 bool HasLink(string a,string b,string kind,int line=0)=>index.Links.Any(e=>
                     e.From==NodeId(a)&&e.To==NodeId(b)&&e.Kind==kind&&e.Line==line);
                 int start=-1,target=-1,via=-1;
+                GraphFixture? fixture=null;
+                var explicitFixture=Environment.GetEnvironmentVariable("NEXUS_GRAPH_FIXTURE");
+                var fixturePath=explicitFixture??Path.Combine(Lab,"Tests","GraphFixture.json");
+                if(!synthetic&&(explicitFixture!=null||File.Exists(fixturePath))){
+                    fixture=JsonSerializer.Deserialize<GraphFixture>(File.ReadAllText(fixturePath));
+                    if(fixture==null||fixture.Project!=index.Name)throw new InvalidDataException("Graph fixture does not match the project");
+                }
                 if(synthetic){
                     Ok(index.Nodes.Count==4&&index.Parsed==0&&index.Packages==1&&index.WarningCount>0,"bad package isolated");
                     Ok(HasLink("Child.cpp","Child&amp;Leaf.h","include",2)&&HasLink("Child.cpp","Child&amp;Leaf.h","defines",4)
                         &&HasLink("Child&amp;Leaf.h","Base.h","inherits",2)&&HasLink("Child.cpp","Broken.uasset","literal",4),"C++ relationships with source lines");
                     Ok(!index.Links.Any(e=>e.From==NodeId("Child.cpp")&&e.To==NodeId("Base.h")),"commented include and definition ignored");
                     start=NodeId("Child.cpp");via=NodeId("Child&amp;Leaf.h");target=NodeId("Base.h");
-                }else if(index.Name=="WDesignd_DisplayRoom"){
-                    Ok(HasLink("BP_CarryBeads.uasset","PilgrimInventory.h","parent"),"BP_CarryBeads links to native declaration");
-                    Ok(HasLink("WBP_Inventory.uasset","TempleVisitWidgets.h","parent"),"WBP_Inventory links to native declaration");
-                    Ok(HasLink("DA_AmberBeads.uasset","BP_CarryBeads.uasset","import")
-                        &&HasLink("BP_CarryBeads.uasset","SM_PrayerBeads.uasset","import"),"data asset to blueprint to mesh via imports");
-                    Ok(HasLink("DA_AmberBeads.uasset","PilgrimInventory.h","class"),"native data asset class to header");
-                    start=NodeId("BP_CarryBeads.uasset");target=via=NodeId("PilgrimInventory.h");
-                    Ok(index.Nodes[start].Type=="bp"&&index.Nodes[NodeId("WBP_Inventory.uasset")].Type=="bp"
-                        &&HasLink("PilgrimInventory.h","UIDataTypes.h","include",7),"blueprint types and second hop");
+                }else if(fixture!=null){
+                    Ok(HasLink(fixture.Blueprint,fixture.NativeHeader,"parent"),"blueprint links to native declaration");
+                    Ok(HasLink(fixture.Widget,fixture.WidgetHeader,"parent"),"widget links to native declaration");
+                    Ok(HasLink(fixture.DataAsset,fixture.Blueprint,"import")
+                        &&HasLink(fixture.Blueprint,fixture.Mesh,"import"),"data asset to blueprint to mesh via imports");
+                    Ok(HasLink(fixture.DataAsset,fixture.NativeHeader,"class"),"native data asset class to header");
+                    start=NodeId(fixture.Blueprint);target=via=NodeId(fixture.NativeHeader);
+                    Ok(index.Nodes[start].Type=="bp"&&index.Nodes[NodeId(fixture.Widget)].Type=="bp"
+                        &&HasLink(fixture.NativeHeader,fixture.IncludedHeader,"include",fixture.IncludeLine),"blueprint types and second hop");
                 }
                 if(start>=0){
                     Ok(await GraphEval($$"""
@@ -282,7 +293,8 @@ internal sealed partial class MainWindow {
                         })()
                         """)=="true","edge evidence provides a source link");
                     for(int i=0;i<50&&await GraphEval("!!document.querySelector('#dialog .marked')")!="true";i++)await Task.Delay(60);
-                    Ok(await GraphEval("document.querySelector('#dialog .marked').textContent.includes('"+(synthetic?"#include":"UPilgrimCarryBehavior")+"')")=="true","actual C++ line highlighted");
+                    var expectedSymbol=JsonSerializer.Serialize(fixture?.Symbol??"#include");
+                    Ok(await GraphEval($"document.querySelector('#dialog .marked').textContent.includes({expectedSymbol})")=="true","actual C++ line highlighted");
                     await Capture("GraphCode");
                     async Task VerifyEditor(string script,int node,int line,string label){
                         testCodeLocation=null;
@@ -300,7 +312,7 @@ internal sealed partial class MainWindow {
                     int exact=relation.Line>0?relation.Line:relation.DeclarationLine;
                     await VerifyEditor("$('excerptVS').click()",nodeAt,exact,"highlighted snippet opens at its exact line");
                     await VerifyEditor("closePop();$('evidenceVS').click()",nodeAt,exact,"evidence opens project and source line");
-                    int fileNode=synthetic?start:NodeId("DharmaListening.cpp");
+                    int fileNode=fixture==null?start:NodeId(fixture.Implementation);
                     if(fileNode<0)fileNode=via;
                     int preferred=index.Nodes[fileNode].PreferredLine;
                     Ok(synthetic?preferred==4:preferred>1,"implementation defaults to a definition");
@@ -335,12 +347,12 @@ internal sealed partial class MainWindow {
                     await Capture("GraphPath");
                     Ok(await GraphEval($"choose('u{via}',true);$('mode3').click();mode===3&&!!document.querySelector('[data-object=\"u{via}\"]')")=="true","impact analysis of selected header");
                     await Capture("GraphImpact");
-                    Ok(await GraphEval("""
+                    Ok(await GraphEval($$"""
                         (()=>{
                             $('changeDepth').click();
                             if(depth!==3)return false;
                             $('find').click();
-                            const query=live.name==='Graph'?'Base.h':'UPilgrimCarryBehavior';
+                            const query={{JsonSerializer.Serialize(fixture?.Symbol??"Base.h")}};
                             $('q').value=query;$('q').dispatchEvent(new Event('input'));
                             const ok=!!document.querySelector('[data-query]');
                             closePop();return ok;
@@ -382,8 +394,8 @@ internal sealed partial class MainWindow {
                     var wires=UeBlueprint.Connect([new(1,"","","",0,0,false,[]),new(2,"","","",0,0,false,[])],pins,out int rejected);
                     Ok(wires is [{From:1,To:2,Exec:true}]&&rejected==2,"pin GUIDs, missing peer and one-way references");
                 }
-                int blueprintId=NodeId("BP_DRoomPlayerController.uasset");
-                if(index.Name=="WDesignd_DisplayRoom"&&blueprintId>=0){
+                int blueprintId=fixture==null?-1:NodeId(fixture.Controller);
+                if(fixture!=null&&blueprintId>=0){
                     async Task OpenBlueprint(int node){
                         await GraphEval($"choose('u{node}',true);$('nodeLogic').click()");
                         for(int i=0;i<80;i++){
@@ -393,7 +405,8 @@ internal sealed partial class MainWindow {
                         throw new Exception("Node view did not load "+await GraphEval("$('bpView').innerText.slice(0,400)"));
                     }
                     await OpenBlueprint(blueprintId);
-                    Ok(await GraphEval("!!$('bpList')&&$('bpList').textContent.includes('RefreshDetection')&&$('bpList').textContent.includes('ReceiveBeginPlay')")=="true","real Blueprint events loaded on demand");
+                    var expectedEvent=JsonSerializer.Serialize(fixture.EventName);
+                    Ok(await GraphEval($"!!$('bpList')&&$('bpList').textContent.includes({expectedEvent})&&$('bpList').textContent.includes('ReceiveBeginPlay')")=="true","real Blueprint events loaded on demand");
                     Ok(await GraphEval("""
                         (()=>{
                             const item=name=>all('[data-bpnode]').find(el=>el.querySelector('b').textContent===name)?.dataset.bpnode;
@@ -416,7 +429,7 @@ internal sealed partial class MainWindow {
                         })()
                         """)=="true","branch outputs, trace and data wires");
                     await Capture("BlueprintBranch");
-                    Ok(await GraphEval("""
+                    Ok(await GraphEval($$"""
                         (()=>{
                             const dest=$('bpInfo').querySelector('button[data-dest]');
                             if(!dest)return false;
@@ -424,14 +437,14 @@ internal sealed partial class MainWindow {
                             dest.click();
                             if($('bpNumber').textContent!=='#'+id)return false;
                             $('bpPrev').click();
-                            $('bpQuery').value='RefreshDetection';$('bpQuery').dispatchEvent(new Event('input'));
+                            $('bpQuery').value={{expectedEvent}};$('bpQuery').dispatchEvent(new Event('input'));
                             if(!all('[data-bpitem]').length)return false;
                             $('bpGraph').selectedIndex=1;$('bpGraph').dispatchEvent(new Event('change'));
                             return $('bpGraph').selectedIndex===1&&!!$('bpWorld');
                         })()
                         """)=="true","step through pins, backtrack, filter nodes and switch graph");
                     await GraphEval("$('bpExit').click()");
-                    int skyId=NodeId("BP_GoodSky.uasset");
+                    int skyId=NodeId(fixture.FunctionBlueprint);
                     if(skyId>=0){
                         await OpenBlueprint(skyId);
                         Ok(await GraphEval("""
@@ -448,7 +461,7 @@ internal sealed partial class MainWindow {
                             """)=="true","jump to local function and return to the calling node");
                         await GraphEval("$('bpExit').click()");
                     }
-                    int animId=NodeId("ABP_MannequinsXR.uasset");
+                    int animId=NodeId(fixture.Animation);
                     if(animId>=0){
                         await OpenBlueprint(animId);
                         Ok(await GraphEval("""
@@ -463,7 +476,7 @@ internal sealed partial class MainWindow {
                             """)=="true","animation graph data links and pose nodes");
                         await GraphEval("$('bpExit').click()");
                     }
-                    await OpenBlueprint(NodeId("BP_CarryBeads.uasset"));
+                    await OpenBlueprint(NodeId(fixture.Blueprint));
                     Ok(await GraphEval("!!document.querySelector('.bpEmpty')&&$('bpBody').textContent.includes('没有找到')")=="true","data-only blueprint has no fabricated execution graph");
                     Ok(await GraphEval("$('bpExit').click();$('bpView').hidden&&!$('layout').inert")=="true","exit to original network");
                 }
