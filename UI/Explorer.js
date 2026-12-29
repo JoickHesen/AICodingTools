@@ -124,8 +124,23 @@ function bindPath(path){
     pathObserver.observe(viewport)
     pathObserver.observe(text)
 }
+function previewFolderDraft(draft){
+    // The pending name is not a path yet. Do not query it or expose the
+    // previous folder's note, copy and task actions while naming a folder.
+    clearTimeout(sizeTimer)
+    if(infoPath)rpc('cancelSize')
+    infoPath=''
+    if(jobFilter){jobFilter='';drawJobs()}
+    html('folderInfo','<div id="folderDraftPreview">'+fileGlyph('folder',true)+
+        '<strong id="draftFolderName" dir="auto"></strong><small>正在新建文件夹</small></div>'+
+        '<div class="propRow"><span>保存到</span><span id="dirPath" class="propValue"><span id="dirPathText">'+safe(draft.path)+'</span></span></div>')
+    $('draftFolderName').textContent=draft.editor.value
+    $('folderInfo').scrollTop=0
+    bindPath(draft.path)
+}
 function folderInfo(){
     if(active||!current||!prefs)return
+    if(pendingFolder&&pendingFolder.path===current)return previewFolderDraft(pendingFolder)
     const path=sel?.isDir&&!sel.link&&picked.size===1?sel.path:current
     if(path!==infoPath&&jobFilter){jobFilter='';drawJobs()}
     clearTimeout(sizeTimer)
@@ -134,7 +149,7 @@ function folderInfo(){
     const date=rows.find(x=>x.path===path)?.updated||treeCache.get(breadParts(path).at(-2))?.find(x=>x.path===path)?.updated
     const row=(label,body,control='')=>'<div class="propRow"><span>'+label+'</span>'+body+control+'</div>'
     html('folderInfo',
-        row('名称','<span class="propValue">'+safe(base(path))+'</span>')+
+        row('名称','<span class="propValue folderTitle">'+fileGlyph('folder')+'<span>'+safe(base(path))+'</span></span>')+
         row('路径','<span id="dirPath" class="propValue"><span id="dirPathText">'+safe(path)+'</span></span>',btn('folderCopy','copy','复制完整路径'))+
         row('大小','<span id="dirSize">待计算</span>',btn('recount','reset','重新计算大小'))+
         row('包含','<span class="propValue" id="dirCount">—</span>')+
@@ -360,14 +375,17 @@ function clearFolderError(draft){
     }
     draft.error=''
 }
-function closeFolderDraft(){
+function closeFolderDraft(restoreInfo=true){
     if(!pendingFolder)return
     clearFolderError(pendingFolder)
     pendingFolder.card.remove();pendingFolder.tree.remove();pendingFolder=null
     const empty=listBox.querySelector('.empty')
     if(empty)empty.hidden=false
-    markSelection();fit()
+    markSelection()
+    if(restoreInfo)folderInfo()
+    fit()
 }
+let refreshingCreatedFolder=false
 async function confirmFolder(draft,selectCreated=true){
     if(draft!==pendingFolder||draft.saving||draft.composing)return
     const {path,fields}=draft
@@ -389,12 +407,15 @@ async function confirmFolder(draft,selectCreated=true){
         if(opened.has(path))expand(path).then(drawTree).catch(()=>treeCache.delete(path))
         return
     }
-    closeFolderDraft()
+    closeFolderDraft(false)
     if(selectCreated){
         clearTimeout(findTimer);$('q').value='';category=0
         clearFolderSelection();resetSelection();sel=null
     }
-    await query(true,selectCreated?created:null)
+    // A watcher refresh must not supersede the listing that selects the new folder.
+    refreshingCreatedFolder=true
+    try{await query(true,selectCreated?created:null)}
+    finally{refreshingCreatedFolder=false}
     if(!selectCreated||current!==path||active||pendingFolder||sel?.path!==created)return
     picked.add(created);anchor=created
     markSelection();folderInfo()
@@ -403,9 +424,22 @@ async function confirmFolder(draft,selectCreated=true){
         if(b.title===created)b.scrollIntoView({block:'nearest'})
     }
 }
+function showFolderEditors(){
+    sides[0].closed=sides[1].closed=false
+    hideDrawer()
+}
 function startFolderDraft(path){
     if(busy||mutating||$('renameInput'))return notice('请先完成当前操作')
-    if(pendingFolder){pendingFolder.editor.focus();return}
+    if(pendingFolder){
+        // A second request from a scrolled list must reveal the existing card.
+        const draft=pendingFolder
+        showFolderEditors()
+        if(!listBox.contains(draft.card))mountFolderDraft(false,false)
+        listBox.scrollTop=0
+        draft.fields[0].focus({preventScroll:true})
+        syncFolderSelection(draft)
+        return
+    }
     if(problem)return notice('请先选择可用的目录')
     clearFolderSelection();resetSelection();sel=null
     if(active)folderView()
@@ -417,7 +451,7 @@ function startFolderDraft(path){
 
     const tree=document.createElement('div'),card=document.createElement('div')
     tree.id='newRow';tree.className='item folderDraft'
-    tree.innerHTML='<span class="toggleDir"></span>'+ic('folder')+'<span class="grow folderNameBox"><input maxlength="200" aria-label="工作目录中的新文件夹名称"></span>'
+    tree.innerHTML='<span class="toggleDir"></span>'+fileGlyph('folder')+'<span class="grow folderNameBox"><input maxlength="200" aria-label="工作目录中的新文件夹名称"></span>'
     card.className='file chosen folderDraft'
     card.innerHTML='<div class="row">'+fileIcon({kind:'文件夹'})+'<div class="grow folderNameBox"><input id="newName" maxlength="200" aria-label="新文件夹名称"></div></div><small class="fileMeta">文件夹</small>'
     const fields=[card.querySelector('input'),tree.querySelector('input')]
@@ -442,6 +476,7 @@ function startFolderDraft(path){
         field.oninput=()=>{
             clearFolderError(draft)
             fields[1-i].value=field.value
+            if(pendingFolder===draft&&$('draftFolderName'))$('draftFolderName').textContent=field.value
             syncFolderSelection(draft)
             for(const el of fields)el.removeAttribute('aria-invalid')
             $('activity').textContent=folderNamingHint
@@ -455,7 +490,7 @@ function startFolderDraft(path){
         container.onclick=e=>{if(e.target!==field){field.focus();field.select()}}
         container.oncontextmenu=e=>e.stopPropagation()
     }
-    sides[0].closed=false;hideDrawer()
+    showFolderEditors()
     drawTree();renderFiles()
     fields[0].focus({preventScroll:true});fields[0].select();syncFolderSelection(draft)
 }
@@ -670,7 +705,7 @@ function refreshLater(path){
     clearTimeout(refreshTimer)
     refreshTimer=setTimeout(async()=>{
         if(current!==path)return
-        if(loadingFolder||busy||mutating||rubber||$('newName')||$('renameInput')||$('pop').style.display==='flex'||draggedFiles)return refreshLater(path)
+        if(loadingFolder||refreshingCreatedFolder||busy||mutating||rubber||$('newName')||$('renameInput')||$('pop').style.display==='flex'||draggedFiles)return refreshLater(path)
         sizes.clear()
         const top=listBox.scrollTop
         await query(true,null,false)

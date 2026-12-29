@@ -1011,15 +1011,46 @@ internal sealed partial class MainWindow {
                 WriteResult("PASSED\n"+string.Join("\n",lines));return;
             }
             if(Environment.GetEnvironmentVariable("NEXUS_FOLDERDRAFT")=="1"){
+                // Keep keyboard selection in this hidden test WebView independent of desktop focus.
+                await view.CallDevToolsProtocolMethodAsync("Emulation.setFocusEmulationEnabled","{\"enabled\":true}");
                 async Task ClickDraftElement(string selector){
                     var xy=JsonSerializer.Deserialize<double[]>(await Eval("(()=>{const r=document.querySelector('"+selector+"').getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})()"))!;
                     foreach(var type in new[]{"mousePressed","mouseReleased"})
                         await view.CallDevToolsProtocolMethodAsync("Input.dispatchMouseEvent",JsonSerializer.Serialize(new{type,x=xy[0],y=xy[1],button="left",buttons=type=="mousePressed"?1:0,clickCount=1}));
                 }
+                async Task NewFolderFromBlank(){
+                    await WaitFor("!stopRailMotion");
+                    await Eval("window.folderReady=false;requestAnimationFrame(()=>requestAnimationFrame(()=>window.folderReady=true))");
+                    await WaitFor("window.folderReady");
+                    var point=JsonSerializer.Deserialize<double[]>(await Eval("""
+                        (()=>{
+                            const box=$('filebox'),r=box.getBoundingClientRect();
+                            for(let y=r.bottom-12;y>r.top+10;y-=8)for(let x=r.right-25;x>r.left+4;x-=8){
+                                const el=document.elementFromPoint(x,y);
+                                if(el===box||el?.closest('#filebox .empty'))return [x,y]
+                            }
+                            return []
+                        })()
+                        """))!;
+                    if(point.Length!=2)throw new Exception("No blank file area for context menu");
+                    foreach(var type in new[]{"mousePressed","mouseReleased"})
+                        await view.CallDevToolsProtocolMethodAsync("Input.dispatchMouseEvent",JsonSerializer.Serialize(new{type,x=point[0],y=point[1],button="right",buttons=type=="mousePressed"?2:0,clickCount=1}));
+                    await WaitFor("$('menu').offsetHeight&&$('menu').firstElementChild.textContent.includes('新建文件夹')");
+                    await ClickDraftElement("#menu [data-act=\"0\"]");
+                    await WaitFor("bothDrafts()&&$('draftFolderName')&&!$('menu').offsetHeight&&!stopRailMotion");
+                }
                 var rootPath=TestRoots[0];
                 await Eval("""
-                    show(0);openLibrary();
+                    show(0);$('railClose').click();
                     window.treeInput=()=>document.querySelector('#dirs .folderDraft input');
+                    window.visibleFolderIcon=selector=>{
+                        const icon=document.querySelector(selector+' svg.formatGlyph');
+                        if(!icon)return false;
+                        const r=icon.getBoundingClientRect(),el=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);
+                        return r.width>=14&&r.height>=14&&!!el&&el.closest(selector)!==null&&getComputedStyle(icon).visibility==='visible'
+                    };
+                    window.visibleDraft=()=>visibleFolderIcon('#filebox .folderDraft .badge')&&visibleFolderIcon('#dirs .folderDraft')
+                        &&visibleFolderIcon('#folderDraftPreview')&&$('draftFolderName').textContent===$('newName').value;
                     window.bothDrafts=()=>all('.folderDraft').length===2&&treeInput()?.offsetWidth>0&&$('newName')?.offsetWidth>0&&
                         !!document.querySelector('#filebox .folderDraft .badge svg')&&!!document.querySelector('#dirs .folderDraft svg');
                     window.typeFolder=(text,field=$('newName'))=>{field.focus();field.value=text;field.dispatchEvent(new Event('input',{bubbles:true}))};
@@ -1038,6 +1069,17 @@ internal sealed partial class MainWindow {
                     };
                     window.beforeCount=rows.length;
                     """);
+                Ok(await Eval("$('filesRail').hidden")=="true","start with the preview panel collapsed");
+                await NewFolderFromBlank();
+                Ok(await Eval("visibleDraft()&&$('dirPathText').textContent===current&&!infoPath&&!$('recount')")=="true","right-click empty file area shows folder icons and pending name");
+                await Capture("FolderContext");
+                await Eval("typeFolder('图标预览',treeInput());$('filebox').style.maxHeight='182px';$('filebox').scrollTop=$('filebox').scrollHeight");
+                await WaitFor("$('filebox').scrollTop>0");
+                await NewFolderFromBlank();
+                await Capture("FolderRevealed");
+                Ok(await Eval("visibleDraft()&&$('newName').value==='图标预览'&&document.activeElement===$('newName')")=="true","repeat menu reveals existing folder card and preserves name");
+                await Eval("$('filebox').style.maxHeight='';folderKey('Escape')");
+                Ok(await Eval("!$('folderDraftPreview')&&infoPath===current&&!!$('folderCopy')&&!pendingFolder")=="true","cancel restores folder properties without a draft icon");
                 await ClickDraftElement("#mkdir");
                 await WaitFor("bothDrafts()");
                 Ok(await Eval("tiles&&document.activeElement===$('newName')&&$('newName').selectionStart===0&&$('newName').selectionEnd===5&&treeInput().value==='新建文件夹'")=="true","grid and tree show same new folder with selected name");
@@ -1094,8 +1136,20 @@ internal sealed partial class MainWindow {
                 Ok(await Eval("bothDrafts()&&!pendingFolder.saving")=="true","reserved name rejected without losing draft");
                 await Eval("typeFolder('海报设计',treeInput())");
                 Ok(await Eval("$('toast').style.opacity==='0'&&!$('newName').hasAttribute('aria-invalid')&&$('newName').value==='海报设计'")=="true","editing either field clears stale feedback in both views");
-                await Eval("folderKey('Enter');folderKey('Enter')");
+                await Eval("""
+                    window.draftRpc=rpc;
+                    rpc=async(cmd,...args)=>{
+                        if(cmd!=='list')return draftRpc(cmd,...args);
+                        rpc=draftRpc;
+                        const list=await draftRpc(cmd,...args);
+                        refreshLater(current);
+                        await new Promise(resolve=>setTimeout(resolve,650));
+                        return list
+                    };
+                    folderKey('Enter');folderKey('Enter')
+                    """);
                 await WaitFor("!pendingFolder&&childDir('海报设计')&&fileRow('海报设计')?.classList.contains('chosen')");
+                Ok(await Eval("!$('folderDraftPreview')&&visibleFolderIcon('#folderInfo .folderTitle')&&$('folderInfo').querySelector('.folderTitle').textContent==='海报设计'")=="true","confirmed folder has a real icon and properties");
                 Ok(Directory.Exists(Path.Combine(rootPath,"海报设计"))&&await Eval("rows.length===beforeCount+1&&childDir('海报设计').classList.contains('chosenFolder')&&sel.name==='海报设计'&&current===roots[0].path")=="true","commit once, select both actual entries, stay in parent");
                 await Eval("$('toast').style.opacity='0';folderKey('Delete')");
                 await WaitFor("!mutating&&!childDir('海报设计')&&!fileRow('海报设计')");
@@ -1112,6 +1166,9 @@ internal sealed partial class MainWindow {
                 await Capture("EmptyList");
                 await Eval("folderKey('Escape')");
                 Ok(await Eval("$('filebox').querySelector('.empty')?.offsetHeight>0")=="true","cancel restores empty view");
+                await NewFolderFromBlank();
+                Ok(await Eval("!tiles&&visibleDraft()")=="true","right-click empty directory shows folder icon in list and preview");
+                await Eval("folderKey('Escape')");
                 await Eval("$('viewGrid').click();$('mkdir').click()");
                 await ClickDraftElement("#filebox");
                 await WaitFor("!pendingFolder&&fileRow('新建文件夹')");
