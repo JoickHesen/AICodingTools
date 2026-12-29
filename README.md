@@ -1,9 +1,22 @@
-# Nexus Studio 1.2.0
+# Nexus Studio 1.3.0 · Windows x64
 
-**[下载 Windows x64 完整 ZIP](https://github.com/JoickHesen/AICodingTools/archive/refs/heads/Release.zip)** · [查看对应源码](https://github.com/JoickHesen/AICodingTools/tree/99c060655e0ee86a0255b74fb4b20bcc139d655a)
+[下载完整 ZIP](https://github.com/JoickHesen/AICodingTools/archive/refs/heads/Release.zip) · [使用说明与对应源码](https://github.com/JoickHesen/AICodingTools/tree/b46841d1d11c03eb1f6c0d51acaac7b8616219c5)
 
-1. 确保电脑已安装 [.NET 10 桌面运行时 x64](https://dotnet.microsoft.com/download/dotnet/10.0) 和 [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)。
-2. 解压整个文件夹到可写目录。保留 DLL、JSON 和 `runtimes` 目录，双击 `NexusStudio.exe`。单独下载 EXE 无法运行。
-3. 点击左侧「＋」添加工作目录。文件和待办可离线使用。消息集中在独立的「AI 协同」收件箱，依赖本机 Orca。点击右上角设置可调整主题、强调色、缩放、列表密度、启动页和通知来源。关系图谱、场景工具箱和性能分析为交互演示，仅使用内置示例数据，不读写 UE 工程。原分区调光和后期预设位于「场景工具箱」的「氛围管理」。
+## 开始使用
 
-升级前请退出应用，备份并保留 `Data` 目录中的个人记录。`SHA256SUMS.txt` 列出程序和运行依赖的 SHA-256。WebView2 许可和第三方声明请见 `WebView2-LICENSE.txt` 和 `WebView2-NOTICE.txt`。
+1. 安装 [.NET 10 桌面运行时 x64](https://dotnet.microsoft.com/download/dotnet/10.0) 和 [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)。
+2. 将整个 ZIP 解压到可写目录，保留 DLL、JSON、`Reader.py` 和 `runtimes` 目录，双击 `NexusStudio.exe`。
+3. 点击「工作目录」旁的「＋」添加本机文件夹。文件和待办可离线使用。AI 协同需要本机 Orca，部分文档和媒体预览需要[额外组件](https://github.com/JoickHesen/AICodingTools/blob/b46841d1d11c03eb1f6c0d51acaac7b8616219c5/PreviewDependencies.md)。
+
+## 使用新版
+
+- 在文件区空白处右键选择「新建文件夹」，目录树、文件区和右侧预览会同步显示文件夹图标和名称。按 Enter 创建，按 Esc 取消。
+- 按 Ctrl+3 进入关系图谱，选择「打开 UE 工程」并指定本机 `.uproject`，可以只读分析 C++、蓝图、关卡与资产之间的依赖。
+- 选中支持的蓝图，点击「查看节点逻辑」追踪已保存的执行线和数据线。静态连线无法反映运行时实际经过的分支。场景工具箱和性能分析使用演示数据。
+- 选中 C++ 文件后点击「在 VS Code 打开」，可打开整个工程文件夹并定位到选定的代码行。需要本机安装 Visual Studio Code。
+
+## 升级与校验
+
+升级前请退出应用，备份并保留原来的 `Data` 目录。普通解压版将数据保存在程序旁。如果程序放在 `Releases\<版本>`，数据位于与 `Releases` 同级的 `Data`。本分支可直接下载，内置更新器单独检查 GitHub 正式发布的版本。
+
+应用程序未签名。`SHA256SUMS.txt` 列出了 13 个程序和运行依赖文件的 SHA-256。第三方许可见 `WebView2-LICENSE.txt`、`WebView2-NOTICE.txt`、`ACadSharp-LICENSE.txt` 和 [Microsoft Windows SDK 许可](https://aka.ms/WinSDKLicenseURL)。
