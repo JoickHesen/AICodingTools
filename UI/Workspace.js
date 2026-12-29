@@ -131,7 +131,7 @@ function drawTree(changedPath=''){
     }
     html('dirs',roots.map(x=>row(x.path,base(x.path),0,x)).join(''));
     treeFiles=new Map(nodes.filter(n=>n.f).map(({f})=>[f.path,f]));
-    if(treePicking){pruneSelection(treeFiles);markSelection()}
+    if(treePicking){pruneSelection(treeFiles);markSelection();folderInfo()}
     for(const b of all('[data-leaf]')){
         const {f}=nodes[b.dataset.leaf];
         b.onclick=e=>{
@@ -855,6 +855,7 @@ function applyLook(choice){
     app.dataset.density=choice.compactRows?'compact':'normal';
     app.style.setProperty('--darkAccent',night);
     app.style.setProperty('--lightAccent',dayColor);
+    applyControlColors(choice);
     fit();
     if(draft){
         all('[data-theme]').forEach(b=>{
@@ -898,7 +899,8 @@ function settings(section=0){
     <div data-panel="5" id="iconPanel"></div>
     <div data-panel="4" id="keysPanel"></div>
     <div data-panel="0">
-      <h3>主题</h3>
+      <div id="lookOptions">
+      <div class="bt"><h3>主题</h3><button id="openColors" class="soft" title="在工作台布局中选择控件，调整背景和文字颜色">${ic('palette')}自定义控件配色</button></div>
       <div class="themes">${[['dark','深色'],['light','浅色'],['system','跟随系统']].map(([key,name])=>
         '<button data-theme="'+key+'"><div class="sample '+key+'"><i></i><em></em><span></span></div>'+name+'</button>').join('')}</div>
       <div class="option"><div><b>强调色</b><small id="toneName"></small></div><div id="accents">
@@ -907,6 +909,7 @@ function settings(section=0){
         <select class="inp" id="zoom">${[85,90,100,110,120,125].map(x=>'<option value="'+x+'">'+x+'%</option>').join('')}</select></label>
       <label class="option"><div><b>紧凑列表</b><small>减少目录、文件、待办和消息的行间距</small></div><input type="checkbox" id="dense"></label>
       <label class="option"><div><b>减少动态效果</b><small id="motionHint"></small></div><input type="checkbox" id="reduceMotion"></label>
+      </div><div id="colorEditor" hidden></div>
     </div>
     <div data-panel="1">
       <label class="option"><b>启动时打开</b><select id="startPage" class="inp">
@@ -934,6 +937,8 @@ function settings(section=0){
     const dialog=$('dialog');
     dialog.classList.add('config');
     draft={...defaultLook,theme:normalizeTheme(prefs.theme),accent:prefs.accent||'violet',zoom:prefs.zoom||100,compactRows:!!prefs.compactRows,reduceMotion:!!prefs.reduceMotion};
+    draft.controlColors={...prefs.controlColors};
+    setupControlColors();
     setupKeys();
     setupFileIcons();
     $('startPage').value=prefs.startInbox?'inbox':'desk';
@@ -965,11 +970,11 @@ function settings(section=0){
     $('zoom').onchange=e=>{draft.zoom=+e.target.value;applyLook(draft)};
     $('dense').onchange=e=>{draft.compactRows=e.target.checked;applyLook(draft)};
     $('reduceMotion').onchange=e=>{draft.reduceMotion=e.target.checked;applyLook(draft)};
-    action('restoreLook',()=>{Object.assign(draft,defaultLook);applyLook(draft)});
+    action('restoreLook',()=>{Object.assign(draft,defaultLook,{controlColors:{}});applyLook(draft)});
     action('dataDir',()=>rpc('dataDir'));
     applyLook(draft);
     onAccept(async()=>{
-        const next={fileIcons:draft.fileIcons,shortcuts:draft.shortcuts,theme:draft.theme,accent:draft.accent,compactRows:draft.compactRows,zoom:draft.zoom,reduceMotion:draft.reduceMotion,
+        const next={controlColors:draft.controlColors,fileIcons:draft.fileIcons,shortcuts:draft.shortcuts,theme:draft.theme,accent:draft.accent,compactRows:draft.compactRows,zoom:draft.zoom,reduceMotion:draft.reduceMotion,
             checkUpdates:$('checkUpdates').checked,installUpdates:$('installUpdates').checked,
             previewOnDoubleClick:$('doubleClickFile').value==='preview',
             bot:prefs.bot||"全部",sync:$('auto').checked,startInbox:$('startPage').value==='inbox'};

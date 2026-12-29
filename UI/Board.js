@@ -205,7 +205,7 @@ function openLibrary(details=false){
     $('tasks').hidden=details;$('details').hidden=!details;$('filePanel').hidden=details;
     $('inspect').classList.toggle('on',details);
     $('tiles').hidden=details||!active;
-    $('filesRail').querySelector('h2').textContent=details?'详情':active?'工作文件':'文件夹属性';
+    if(active)$('filesRail').querySelector('h2').textContent=details?'详情':'工作文件';
     fit();
     if(switching)revealSurface($(details?'details':'filePanel'),details?24:-24)
 }

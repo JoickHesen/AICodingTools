@@ -14,6 +14,7 @@ internal sealed class Preferences {
     public Dictionary<string,string> Notes { get; set; } = new();
     public Dictionary<string,string> Shortcuts {get;set;} = new();
     public Dictionary<string,string> FileIcons {get;set;} = new();
+    public Dictionary<string,string> ControlColors {get;set;} = new();
     public Dictionary<string,FolderTask> FolderTasks {get;set;} = new();
     public Dictionary<string,double> Ratios { get; set; } = new();
     public int Schema { get; set; } = 1;
@@ -329,6 +330,13 @@ internal sealed partial class Workspace {
                 p.Shortcuts=keys.Deserialize<Dictionary<string,string>>()??new();
             if(input.TryGetProperty("fileIcons",out var icons))
                 p.FileIcons=icons.Deserialize<Dictionary<string,string>>()??new();
+            if(input.TryGetProperty("controlColors",out var colors)){
+                var palette=colors.Deserialize<Dictionary<string,string>>()??new();
+                if(palette.Count>128||palette.Any(c=>!Regex.IsMatch(c.Key,@"\A(light|dark)\.[a-zA-Z]{1,32}\.(bg|ink)\z")||
+                    c.Value is null||!Regex.IsMatch(c.Value,@"\A#[0-9a-fA-F]{6}\z")))
+                    throw new ArgumentException("控件颜色格式无效");
+                p.ControlColors=palette;
+            }
             p.Bot=bot;
             p.Sync=input.B("sync");
             p.Theme=theme;

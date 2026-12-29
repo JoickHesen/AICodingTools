@@ -557,6 +557,38 @@ internal sealed partial class MainWindow {
                 Ok(await Eval("($('p3').click(),settledAt(3)&&!$('mailarea').hidden&&!window.lastError)")=="true","reduced motion interrupts a fade and then changes instantly");
                 WriteResult("PASSED\n"+string.Join("\n",lines));return;
             }
+            if(Environment.GetEnvironmentVariable("NEXUS_COLORS")=="1"){
+                await Eval("""
+                    show(0);settings();document.querySelector('[data-theme=light]').click();$('openColors').click();
+                    window.tintPart=(part,key,value)=>{
+                        document.querySelector('[data-part="'+part+'"]').click();
+                        const field=$('hex'+key);field.value=value;field.oninput()
+                    };
+                    tintPart('add','bg','#256358');
+                    """);
+                await WaitFor("getComputedStyle($('addFiles')).backgroundColor==='rgb(37, 99, 88)'");
+                Ok(await Eval("all('[data-part]').length===18&&$('pickbg').value==='#256358'&&$('colorMap').scrollWidth<=$('colorMap').clientWidth")=="true","live color map and hex input");
+                await Capture("Colors");
+                await Eval("app.style.width='470px';app.style.height='550px';$('pickink').value='#256358';$('pickink').dispatchEvent(new Event('input'))");
+                Ok(await Eval("$('colorHint').textContent.includes('偏低')&&$('colorEditor').scrollWidth<=$('colorEditor').clientWidth+1")=="true","narrow layout and contrast warning");
+                await Eval("app.style.width='';app.style.height='';fit()");
+                await Eval("$('cancel').click();settings();document.querySelector('[data-theme=light]').click();$('openColors').click()");
+                Ok(await Eval("!draft.controlColors['light.add.bg']&&$('pickbg').value!=='#256358'")=="true","cancel discards preview");
+                await Eval("tintPart('add','bg','#256358');tintPart('add','ink','#ffffff');$('backColors').click();document.querySelector('[data-theme=dark]').click();$('openColors').click()");
+                Ok(await Eval("$('pickbg').value!=='#256358'")=="true","separate dark colors");
+                await Eval("tintPart('picked','bg','#26506a');$('clearPart').click()");
+                Ok(await Eval("!draft.controlColors['dark.picked.bg']&&draft.controlColors['light.add.bg']==='#256358'")=="true","reset only selected control");
+                await Eval("tintPart('nav','bg','#263f52');$('accept').click()");
+                await WaitFor("!draft&&prefs.controlColors['dark.nav.bg']==='#263f52'");
+                var colors=new Workspace(data,TestRoots).State.ControlColors;
+                Ok(colors.Count==3&&colors["light.add.bg"]=="#256358"&&colors["dark.nav.bg"]=="#263f52","settings reload from disk");
+                await Eval("settings();$('openColors').click();$('clearColors').click()");
+                Ok(await Eval("!draft.controlColors['dark.nav.bg']&&draft.controlColors['light.add.bg']==='#256358'")=="true","reset current theme");
+                await Eval("$('restoreLook').click();$('accept').click()");
+                await WaitFor("!draft&&!Object.keys(prefs.controlColors).length");
+                Ok(await Eval("!window.lastError&&!controlSheet.textContent")=="true","restore default appearance");
+                WriteResult("PASSED\n"+string.Join("\n",lines));return;
+            }
             if(Environment.GetEnvironmentVariable("NEXUS_GLASS")=="1"){
                 async Task CheckGlass(string expression,string message){
                     var result=await Eval("Boolean("+expression+")");
@@ -883,6 +915,20 @@ internal sealed partial class MainWindow {
             if(Environment.GetEnvironmentVariable("NEXUS_FILE_ICONS")=="1"){
                 await Eval("show(0);window.iconAt=ext=>all('[data-file]')[display.findIndex(f=>f.name.endsWith('.'+ext))]?.querySelector('.formatGlyph text')?.textContent");
                 await WaitFor("iconAt('docx')==='W'");
+                await Eval("applyLook({...prefs,theme:'light'});all('[data-file]').find(b=>b.title.endsWith('.html')).click()");
+                Ok(await Eval("""
+                    infoPath===sel.path&&$('filesRail').querySelector('h2').textContent==='文件属性'&&
+                    $('dirPathText').textContent===sel.path&&$('fileSize').textContent==='4 B'&&
+                    $('fileFormat').textContent==='HTML · '+sel.kind&&$('dirTime').textContent===fmtDate(sel.updated)&&
+                    $('folderInfo').querySelector('.folderTitle text').textContent==='5'&&!$('recount')&&!$('dirCount')
+                    """)=="true","single click shows HTML file properties");
+                await Capture("FileProperties");
+                await Eval("all('[data-file]').find(b=>b.title.endsWith('.pdf')).dispatchEvent(new MouseEvent('click',{ctrlKey:true,bubbles:true}))");
+                Ok(await Eval("picked.size===2&&infoPath===current&&!!$('recount')&&!$('fileFormat')")=="true","multiple selection restores directory properties");
+                await Eval("all('[data-leaf]').find(b=>b.title.endsWith('.js')).click()");
+                Ok(await Eval("treePicking&&infoPath.endsWith('.js')&&$('fileFormat').textContent.startsWith('JS · ')")=="true","tree selection updates file properties");
+                await Eval("$('filebox').dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}))");
+                Ok(await Eval("!picked.size&&infoPath===current&&!!$('dirCount')")=="true","Escape restores folder properties");
                 Ok(await Eval("['pdf','pptx','cpp','py','html','js'].map(iconAt).join(',')==='PDF,P,C++,Py,5,JS'")=="true","distinct document and code glyphs");
                 Ok(await Eval("fileView({name:'dir.js',isDir:true,kind:'文件夹'})[0]==='folder' && fileView({name:'x.custom',kind:'其他'})[0]==='file'")=="true","folder and unknown fallback");
                 await Eval("save('remember',{path:display.find(f=>f.name.endsWith('.custom')).path}).then(drawRecents)");
@@ -911,6 +957,10 @@ internal sealed partial class MainWindow {
                 Ok(new Workspace(data,TestRoots).State.FileIcons.Count==0,"reset persists and list refreshes");
                 await Eval("clearTimeout(timer);$('toast').style.opacity=0;applyLook({...prefs,theme:'light',compactRows:true});$('filebox').scrollTop=0");
                 await Capture("List");
+                await Eval("preview(display.find(f=>f.name.endsWith('.txt')).path)");
+                await WaitFor("active.endsWith('.txt')&&!$('stage').hidden");
+                await Eval("returnFolder()");
+                Ok(await Eval("!active&&infoPath===sel.path&&$('fileFormat').textContent.startsWith('TXT · ')")=="true","return from preview restores file properties");
                 await Eval("settings(5);applyLook({...draft,theme:'dark'});app.style.zoom=1;app.style.width='980px';app.style.height='498px'");
                 Ok(await Eval("!window.lastError&&$('iconChoices').scrollWidth<=$('iconChoices').clientWidth+1&&$('accept').getBoundingClientRect().bottom<=app.getBoundingClientRect().bottom+1")=="true","narrow settings keep save button visible");
                 WriteResult("PASSED\n"+string.Join("\n",lines));return;

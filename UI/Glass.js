@@ -145,7 +145,7 @@ const navGlass=glassTrack(app.querySelector('header nav'),true)
 const placeGlass=glassTrack($('places'))
 let configGlass
 for(const b of $('places').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.classList.contains('on')))
-for(const el of [$('menu'),$('workMenu'),$('filterPopup'),$('settings'),$('addFiles')])followGlassLight(el)
+for(const el of [$('menu'),$('workMenu'),$('filterPopup')])followGlassLight(el)
 
 // Give quick clicks a tactile release, even when the hover lens already arrived.
 const glassPulses=new Set()

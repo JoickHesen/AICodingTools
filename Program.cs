@@ -187,9 +187,9 @@ internal sealed partial class MainWindow:Form {
             view.NavigateToString(Resource("Workspace")
                 .Replace("/* SCENE_STYLE */",Resource("SceneTools","css"))
                 .Replace("/* SCENE_LOGIC */",Resource("SceneTools","js"))
-                .Replace("/* BOARD_STYLE */",Bundle("css","Board","Inbox","Explorer","WorkLinks","Drag","TodoMotion","Switches","Motion","Glass"))
+                .Replace("/* BOARD_STYLE */",Bundle("css","Board","Inbox","Explorer","WorkLinks","Drag","TodoMotion","Switches","Motion","Glass","ControlColors"))
                 .Replace("/* APP_LOGIC */",Resource("Workspace","js")
-                    .Replace("/* MOTION */",Bundle("js","Motion","Glass"))
+                    .Replace("/* MOTION */",Bundle("js","Motion","Glass","ControlColors"))
                     .Replace("/* INBOX */",Bundle("js","Inbox","Collab"))
                     .Replace("/* BOARD */",Bundle("js","FileIcons","Formats","Board","Explorer","Keys","WorkLinks","Drag","TodoMotion"))));
         }catch(Exception ex){

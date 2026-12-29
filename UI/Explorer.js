@@ -37,7 +37,7 @@ function returnFolder(){
     folderView();renderFiles()
     sel=display.find(f=>f.path===prev)||null
     resetSelection();if(sel){picked.add(sel.path);anchor=sel.path}
-    markSelection();$('filebox').scrollTop=scroll;$('filebox').focus()
+    markSelection();folderInfo();$('filebox').scrollTop=scroll;$('filebox').focus()
     document.querySelector('#filebox .chosen')?.scrollIntoView({block:'nearest'})
     if(frame)flyPreview(previewOrigin(prev),frame,true)
 }
@@ -140,39 +140,54 @@ function previewFolderDraft(draft){
 }
 function folderInfo(){
     if(active||!current||!prefs)return
-    if(pendingFolder&&pendingFolder.path===current)return previewFolderDraft(pendingFolder)
-    const path=sel?.isDir&&!sel.link&&picked.size===1?sel.path:current
+    const draft=pendingFolder?.path===current
+    const selectedPath=!draft&&picked.size===1?picked.values().next().value:null
+    const item=selectedPath&&(treePicking?treeFiles.get(selectedPath):display.find(f=>f.path===selectedPath))
+    const file=item&&!item.isDir&&!item.link?item:null
+    $('filesRail').querySelector('h2').textContent=file?'文件属性':'文件夹属性'
+    if(draft)return previewFolderDraft(pendingFolder)
+    const path=item&&!item.link?item.path:current
+    if(path!==infoPath)$('folderInfo').scrollTop=0
     if(path!==infoPath&&jobFilter){jobFilter='';drawJobs()}
     clearTimeout(sizeTimer)
-    if(infoPath&&infoPath!==path)rpc('cancelSize')
+    if(infoPath&&infoPath!==path&&$('recount'))rpc('cancelSize')
     infoPath=path
-    const date=rows.find(x=>x.path===path)?.updated||treeCache.get(breadParts(path).at(-2))?.find(x=>x.path===path)?.updated
+    const date=file?file.updated:rows.find(x=>x.path===path)?.updated||treeCache.get(breadParts(path).at(-2))?.find(x=>x.path===path)?.updated
+    const ext=file&&file.name.lastIndexOf('.')>0?iconExtension(file):''
     const row=(label,body,control='')=>'<div class="propRow"><span>'+label+'</span>'+body+control+'</div>'
     html('folderInfo',
-        row('名称','<span class="propValue folderTitle">'+fileGlyph('folder')+'<span>'+safe(base(path))+'</span></span>')+
+        row('名称','<span class="propValue folderTitle">'+fileGlyph(file?fileView(file)[0]:'folder')+'<span>'+safe(base(path))+'</span></span>')+
         row('路径','<span id="dirPath" class="propValue"><span id="dirPathText">'+safe(path)+'</span></span>',btn('folderCopy','copy','复制完整路径'))+
-        row('大小','<span id="dirSize">待计算</span>',btn('recount','reset','重新计算大小'))+
-        row('包含','<span class="propValue" id="dirCount">—</span>')+
+        (file?
+            row('大小','<span class="propValue" id="fileSize" title="'+file.size.toLocaleString()+' 字节">'+bytes(file.size)+'</span>')+
+            row('格式','<span class="propValue" id="fileFormat">'+safe((ext?ext.toUpperCase():'无扩展名')+' · '+file.kind)+'</span>'):
+            row('大小','<span id="dirSize">待计算</span>',btn('recount','reset','重新计算大小'))+
+            row('包含','<span class="propValue" id="dirCount">—</span>'))+
         row('修改时间','<span class="propValue" id="dirTime">'+(date?fmtDate(date):'—')+'</span>')+
         row('工作任务','<button class="propValue" id="bound"></button>',btn('bindTask','link','关联或管理工作任务'))+
         row('关联待办','<button class="propValue" id="linkStats"></button>',btn('attachTodo','plus','新建关联待办'))+
         row('备注','<span id="folderNote" class="propValue"></span>',btn('editFolderNote','pencil','编辑备注')))
-    $('folderNote').textContent=prefs.notes[path]||'暂无备注'
-    if(!date&&!loadingFolder)rpc('folderDate',{path}).then(ms=>{if(infoPath===path)$('dirTime').textContent=fmtDate(ms)}).catch(()=>{})
+    const note=noteDraft.get(path)??prefs.notes[path]??''
+    $('folderNote').textContent=noteDraft.has(path)?'（未保存）'+note:note||'暂无备注'
+    if(!file&&!date&&!loadingFolder)rpc('folderDate',{path}).then(ms=>{if(infoPath===path)$('dirTime').textContent=fmtDate(ms)}).catch(()=>{})
     action('editFolderNote',()=>{
-        modal('文件夹备注','<textarea class="inp" id="fnote" maxlength="4000" rows="6"></textarea>'+ending('保存'))
-        $('fnote').value=prefs.notes[path]||'';$('fnote').focus()
-        onAccept(async()=>{await save('note',{path,value:$('fnote').value});closeModal();folderInfo()})
+        modal(file?'文件备注':'文件夹备注','<textarea class="inp" id="fnote" maxlength="4000" rows="6"></textarea>'+ending('保存'))
+        $('fnote').value=note;$('fnote').focus()
+        onAccept(async()=>{
+            await save('note',{path,value:$('fnote').value})
+            if(noteDraft.get(path)===note)noteDraft.delete(path)
+            closeModal();folderInfo()
+        })
     })
     bindPath(path)
     action('folderCopy',()=>copyPath(path))
     action('attachTodo',()=>todoDlg({path}))
-    action('recount',()=>{clearTimeout(sizeTimer);measure(path)})
+    if(!file)action('recount',()=>{clearTimeout(sizeTimer);measure(path)})
     action('bindTask',()=>relatedTasks(path).length?workOverview([path]):taskEditor({paths:[path]}))
     action('bound',()=>workOverview([path]))
     action('linkStats',()=>{jobFilter=jobFilter?'':path;$('jobsView').selectedIndex=0;toggleTasks(true)})
     updateLinks()
-    if(loadingFolder)return
+    if(file||loadingFolder)return
     const cached=sizes.get(path)
     if(cached&&Date.now()-cached.time<30000)showSize(path,cached)
     else if(path.length<=3||rows.length>500){$('dirSize').textContent='按需计算'}
@@ -187,7 +202,8 @@ function updateLinks(){
     $('bindTask').title=linked.length?'管理任务关联':'新建工作任务'
     const tasks=prefs.todos.filter(t=>workPaths(t).some(p=>under(p,infoPath))),direct=tasks.filter(t=>linkedTo(t,infoPath)).length
     const done=tasks.filter(t=>t.done).length
-    $('linkStats').textContent=tasks.length?(tasks.length-done)+' 未完成 · '+done+' 已完成\n本目录 '+direct+' · 子项 '+(tasks.length-direct):'暂无关联待办'
+    $('linkStats').textContent=tasks.length?(tasks.length-done)+' 未完成 · '+done+' 已完成'+
+        ($('fileFormat')?'':'\n本目录 '+direct+' · 子项 '+(tasks.length-direct)):'暂无关联待办'
 }
 action('jobFilter',()=>{jobFilter='';drawJobs()})
 // A tree range can span expanded directories outside the current file list.

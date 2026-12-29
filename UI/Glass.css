@@ -21,9 +21,24 @@
     --glass-light:radial-gradient(115px 68px at var(--light-x,36%) var(--light-y,5%),var(--gleam),transparent 92%);
 }
 #app :is(header nav,#places).glassTrack{
-    background:var(--glass-light),linear-gradient(115deg,var(--glass-bed),var(--soft) 65%,var(--glass-bed));
-    border-radius:99px;box-shadow:inset 0 1px 3px #111c4214,inset 0 0 0 1px var(--border),0 1px 0 var(--rim)
+    --lens-ink:color-mix(in srgb,var(--p) 58%,var(--white));
+    --selected-surface:color-mix(in srgb,var(--p) 10%,var(--soft));
+    background:var(--field);
+    border-radius:99px;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--border) 65%,transparent)
 }
+#app[data-tone=light] :is(header nav,#places).glassTrack{
+    --selected-surface:var(--rail);
+    background:var(--soft)
+}
+#app :is(header nav,#places).glassTrack .glassLens{
+    background:var(--selected-surface);
+    box-shadow:0 1px 3px #121d3614,0 0 0 1px #121d3609;
+    backdrop-filter:none
+}
+#app :is(header nav,#places).glassTrack::before,
+#app :is(header nav,#places).glassTrack .glassLens::before,
+#app :is(header nav,#places).glassTrack .glassLens::after{content:none}
+#app #inboxCount{color:var(--lens-ink);background:color-mix(in srgb,var(--p) 10%,var(--rail))}
 #app header nav.glassTrack{
     height:44px;gap:1px;padding:4px;overflow-y:hidden
 }
@@ -75,17 +90,16 @@ html:not(.reduceMotion) #app .glassTrack:hover .glassLens::after{opacity:1}
     opacity:0;transition:opacity .18s ease
 }
 #app .glassTrack:not(.configNav):hover::before{opacity:1}
-#app #settings,#app #addFiles{
-    --glass-light:radial-gradient(42px 26px at var(--light-x,30%) var(--light-y,5%),#ffffff42,transparent);
-    background-image:var(--glass-light),linear-gradient(165deg,#ffffff1a,transparent 55%,#fff1);
-    box-shadow:inset 0 1px 1px #fff7,inset 0 -2px 3px #12163b12,0 1px 3px #21305820;
-    border-radius:99px
-}
 #app #settings{
-    background-color:var(--rail);
-    box-shadow:var(--glass-shadow),var(--glass-specular),inset 0 0 0 1px var(--border)
+    border-radius:99px;background:var(--rail);
+    box-shadow:inset 0 0 0 1px var(--border)
 }
-#app #addFiles:hover{background-color:var(--pHover)}
+#app #addFiles{
+    --action-fill:color-mix(in srgb,var(--p) 68%,var(--white));
+    border-radius:9px;background:var(--action-fill);color:var(--onP);font-weight:400;box-shadow:none
+}
+#app #addFiles:hover{background:color-mix(in srgb,var(--action-fill) 89%,var(--white))}
+#app #addFiles:active{background:color-mix(in srgb,var(--action-fill) 78%,var(--white))}
 /* Matched contours allow a single icon to change from four tiles to two rows. */
 #app :is(#viewGrid,#tiles) .ico path{
     d:path('M3 5h3v3H3z M10 5h11v3h-11z M3 16h3v3H3z M10 16h11v3h-11z');
