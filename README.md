@@ -2,12 +2,12 @@
 
 把本机工作目录、个人待办和 Orca 管理的开发会话放在同一个 Windows 窗口中。即使没有安装 Orca，也可以离线管理文件和待办。
 
-**[按版本下载](https://github.com/JoickHesen/AICodingTools/releases)**　·　[查看最新版](https://github.com/JoickHesen/AICodingTools/releases/latest)　·　[版本对照表](https://github.com/JoickHesen/AICodingTools/tree/Release#readme)
+**[Nexus Studio v1.0.0 · Windows x64](https://github.com/JoickHesen/AICodingTools/releases/latest)**　·　[安装版 EXE](https://github.com/JoickHesen/AICodingTools/releases/download/v1.0.0/NexusStudio-1.0.0-Setup.exe)　·　[便携版 ZIP](https://github.com/JoickHesen/AICodingTools/releases/download/v1.0.0/NexusStudio-1.0.0-Portable.zip)
 
 ## 开始使用
 
 1. Windows x64 需要 [.NET 10 桌面运行时](https://dotnet.microsoft.com/download/dotnet/10.0) 和 [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)。
-2. 在下载页选择 Windows x64 安装版（`Setup.exe`）或便携版（`Portable.zip`）。安装版会创建开始菜单入口。便携版请完整解压到可写目录，双击 `NexusStudio.exe`。1.0.0 的启动文件为 `ArcStudio.exe`。
+2. 安装版会创建开始菜单入口，安装程序未签名。使用便携版时，请将 ZIP 完整解压到可写目录，双击 `NexusStudio.exe`。
 3. 默认入口是 `G:\工作文件` 和 `G:\项目资产`。点击「工作目录」旁的「＋」可多选本机文件夹，右键点击可粘贴路径，也可将资源管理器中的文件夹拖到「＋」上。入口会保留到下次启动，右键移除入口不删除原文件。
 4. 如需查看机器人消息，启动本机 Orca，打开右上角的「设置 → AI 协同」，选择已有的机器人或关闭自动刷新。
 

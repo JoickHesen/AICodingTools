@@ -1863,6 +1863,9 @@ internal sealed partial class MainWindow {
             if(Environment.GetEnvironmentVariable("NEXUS_SETTINGS_SMOKE")=="1"){
                 await Eval("show(0)");
                 await Capture("Home");
+                await Eval("$('help').click()");
+                Ok(await Eval($"$('dialog').innerText.includes('Nexus Studio · v{Updater.Current}')")=="true","help version matches assembly");
+                await Eval("closeModal()");
                 await Eval("$('settings').click();all('[data-config]')[3].click()");
                 Ok(await Eval("!window.lastError && $('checkNow').offsetWidth>0 && !$('checkUpdates').checked && !$('installUpdates').checked && $('dialog').innerText.includes(updateInfo.version)")=="true","update panel visible, defaults off");
                 await Capture("Updates");
@@ -2237,7 +2240,7 @@ internal sealed partial class MainWindow {
             Ok(Icon!=null && await Eval("document.querySelector('.brand svg').viewBox.baseVal.width===96 && document.querySelectorAll('.brand linearGradient').length===3 && document.querySelectorAll('.brand path').length===3")=="true","window and header icon loaded");
             Ok(Resource("Graph").Contains("Nexus Studio") && Resource("Lighting").Contains("Nexus Studio"),"demo titles");
             await Eval("$('help').click()");
-            Ok(await Eval("document.body.innerText.includes('Nexus Studio · v1.3.0')")=="true","help name and version");
+            Ok(await Eval($"document.body.innerText.includes('Nexus Studio · v{Updater.Current}')")=="true","help name and version");
             await Eval("closeModal()");
             await Eval("document.querySelector('#quick').value='检查主展厅灯光';document.querySelector('#quickSave').click()");
             await WaitFor("prefs.todos.length===1");
