@@ -13,6 +13,11 @@ internal sealed partial class MainWindow {
         string p=Path.Combine(Lab,"Temp","Verify-"+Guid.NewGuid().ToString("N")[..8]);
         TestRoots=[Path.Combine(p,"工作文件"),Path.Combine(p,"项目资产")];
         foreach(var r in TestRoots)Directory.CreateDirectory(r);
+        if(Environment.GetEnvironmentVariable("NEXUS_FILE_ICONS")=="1"){
+            File.WriteAllText(Path.Combine(TestRoots[0],"展厅交互体验设计方案与技术说明（评审稿）.docx"),"test");
+            foreach(var ext in new[]{"docx","pptx","cpp","py","html","js","custom"})
+                File.WriteAllText(Path.Combine(TestRoots[0],"示例."+ext),"test");
+        }
         foreach(var dir in new[]{"设计文档","演示 Demo","录屏","效果图"})Directory.CreateDirectory(Path.Combine(TestRoots[0],dir));
         foreach(var dir in new[]{"模型","材质","蓝图","音效"})Directory.CreateDirectory(Path.Combine(TestRoots[1],dir));
         foreach(var f in new[]{"分区灯光说明.md","交互需求清单.xlsx","展馆漫游.mp4","大厅光照参考.png","展厅迭代记录.txt","入口方案.pdf","项目演示.zip","主展厅.uasset","设计文档/说明书.txt"})
@@ -21,7 +26,7 @@ internal sealed partial class MainWindow {
             foreach(var name in new[]{"A.txt","B.txt","C.txt","D.txt","E.txt"})
                 File.WriteAllText(Path.Combine(TestRoots[0],name),name);
         }
-        if(Environment.GetEnvironmentVariable("NEXUS_PHASE1")=="1"){
+        if(Environment.GetEnvironmentVariable("NEXUS_PHASE1")=="1"||Environment.GetEnvironmentVariable("NEXUS_MOTION")=="1"){
             foreach(var (name,w,h) in new[]{("横图",2940,1260),("竖图",600,900),("方图",700,700)}){
                 using var image=new Bitmap(w,h);
                 using var g=Graphics.FromImage(image);
@@ -79,6 +84,19 @@ internal sealed partial class MainWindow {
             }
             throw new Exception("Timeout: "+cond+" detail "+await Eval("JSON.stringify([window.lastError,document.querySelector('#toast')?.textContent,document.title,document.body.innerText.slice(0,150)])"));
         }
+        async Task PreviewRow(string extension=""){
+            var path=await Eval($$"""
+                (()=>{
+                    const index=display.findIndex(f=>!f.isDir&&f.name.endsWith({{JsonSerializer.Serialize(extension)}}));
+                    const row=all('[data-file]')[index];
+                    row.click();
+                    $('filebox').dispatchEvent(new KeyboardEvent('keydown',{key:' ',bubbles:true,cancelable:true}));
+                    return row.title;
+                })()
+                """);
+            if(path=="null")throw new InvalidOperationException("No preview row: "+extension);
+            await WaitFor("active==="+path);
+        }
         async Task CheckDirectory(string name,bool expanded){
             for(var i=0;i<=4;i++){
                 var open=i%2==0?expanded:!expanded;
@@ -107,6 +125,9 @@ internal sealed partial class MainWindow {
             Ok(true,name+" four clicks, one reachable toggle, toolbar in rail only");
         }
         async Task Drag(string id,string selector,int distance,bool vertical=false,bool checkResize=false){
+            // This check compares settled sizes. The moving grip is tested on a
+            // pinned frame below, so it cannot outrun a round trip through CDP.
+            if(id is "leftSplit" or "rightSplit")await WaitFor("!stopRailMotion");
             async Task<int> SizeOf()=>int.Parse(await Eval($"Math.round(document.querySelector('{selector}').getBoundingClientRect().{(vertical?"height":"width")})"));
             async Task<double[]> Point()=>JsonSerializer.Deserialize<double[]>(await Eval($"(()=>{{const r=$('{id}').getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]}})()"))!;
             async Task Mouse(string type,double x,double y,int clicks=1){
@@ -161,6 +182,416 @@ internal sealed partial class MainWindow {
         }
         try{
             await WaitFor("typeof ready!=='undefined'&&ready");
+            if(Environment.GetEnvironmentVariable("NEXUS_PAGE_FADE")=="1"){
+                await view.CallDevToolsProtocolMethodAsync("Emulation.setEmulatedMedia","""{"features":[{"name":"prefers-reduced-motion","value":"no-preference"}]}""");
+                await Eval("""
+                    show(0);applyLook({...prefs,theme:'light'});
+                    window.fadeFrames=()=>document.getAnimations().filter(a=>['pageExit','pageBlend'].includes(a.animationName));
+                    window.pausePage=id=>{
+                        window.heldFade=false;
+                        $(id).click();
+                        if(!pageTransition)return;
+                        pageTransition.ready.then(()=>{
+                            const frames=fadeFrames();
+                            for(const a of frames){a.pause();a.currentTime=96}
+                            window.heldFade=frames.length;
+                        },e=>window.fadeError=e.message);
+                    };
+                    window.fadeAlpha=kind=>+getComputedStyle(document.documentElement,'::view-transition-'+kind+'(workspace-page)').opacity;
+                    window.settledAt=i=>page===i&&displayedPage===i&&!pageTransition&&!fadeFrames().length;
+                    """);
+                await WaitFor("motionOK()&&settledAt(0)");
+                Ok(await Eval("!!document.startViewTransition&&!document.hidden")=="true","WebView2 supports content snapshots");
+                await Eval("pausePage('p3')");
+                await WaitFor("heldFade===2||window.fadeError");
+                Ok(await Eval("heldFade===2&&page===3&&$('desk').hidden&&!$('mailarea').hidden")=="true","both layers animate and only the destination is live");
+                var pair=await Eval("[fadeAlpha('old'),fadeAlpha('new')]");
+                Ok(await Eval("fadeAlpha('new')>.15&&fadeAlpha('new')<.85&&Math.abs(fadeAlpha('old')+fadeAlpha('new')-1)<.01")=="true","complementary opacity at mid-frame "+pair);
+                Ok(await Eval("getComputedStyle(document.querySelector('header')).viewTransitionName==='none'&&getComputedStyle(document.documentElement,'::view-transition').pointerEvents==='none'")=="true","navigation remains outside the fade and accepts clicks");
+                await Capture("DeskToInbox");
+                await Eval("$('p0').click();$('p2').click();$('p4').click();$('p0').click()");
+                await WaitFor("settledAt(0)&&!$('desk').hidden&&$('scenePage').hidden&&$('mailarea').hidden");
+                Ok(true,"rapid reversal keeps just the last page");
+                await Eval("$('p1').click();$('p3').click()");
+                await WaitFor("settledAt(3)&&!graphLoading&&$('graphFrame').srcdoc.length>10000");
+                Ok(await Eval("!$('graphFrame').offsetWidth&&!$('mailarea').hidden")=="true","late graph load cannot replace the requested page");
+                await Eval("document.body.dispatchEvent(new KeyboardEvent('keydown',{key:'3',ctrlKey:true,bubbles:true,cancelable:true}));window.viaKey=!!pageTransition");
+                await WaitFor("settledAt(1)&&$('graphFrame').offsetWidth");
+                Ok(await Eval("viaKey")=="true","keyboard navigation fades to the graph");
+                await Eval("$('p2').click()");
+                await WaitFor("settledAt(2)&&!!$('assetRows')");
+                await Eval("pausePage('p4')");
+                await WaitFor("heldFade===2&&!!$('fpsTarget')");
+                await Capture("ToolsToPerformance");
+                await Eval("fadeFrames().forEach(a=>a.play())");
+                await WaitFor("settledAt(4)");
+                Ok(await Eval("!$('assetRows')&&$('fpsTarget').offsetWidth>0")=="true","shared scene surface crossfades with no duplicate controls");
+                Ok(await Eval("($('p4').click(),!pageTransition)")=="true","same page does not fade");
+                await Eval("pausePage('p0')");
+                await WaitFor("heldFade===2");
+                await Eval("applyMotion({reduceMotion:true})");
+                await WaitFor("settledAt(0)&&!document.documentElement.classList.contains('pageFading')");
+                Ok(await Eval("($('p3').click(),settledAt(3)&&!$('mailarea').hidden&&!window.lastError)")=="true","reduced motion interrupts a fade and then changes instantly");
+                WriteResult("PASSED\n"+string.Join("\n",lines));return;
+            }
+            if(Environment.GetEnvironmentVariable("NEXUS_GLASS")=="1"){
+                async Task CheckGlass(string expression,string message){
+                    var result=await Eval("Boolean("+expression+")");
+                    if(result!="true")lines.Add("State: "+await Eval("[window.lastError,page,navGlass.pill.style.cssText,$('toast').textContent]"));
+                    Ok(result=="true",message);
+                }
+                async Task GlassPointer(string selector,string type="mouseMoved",bool held=false,double offsetX=0){
+                    var xy=JsonSerializer.Deserialize<double[]>(await Eval("(()=>{const r=document.querySelector('"+selector+"').getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})()"))!;
+                    await view.CallDevToolsProtocolMethodAsync("Input.dispatchMouseEvent",JsonSerializer.Serialize(new{
+                        type,x=xy[0]+offsetX,y=xy[1],button=held||type=="mouseReleased"?"left":"none",buttons=held?1:0,clickCount=type=="mouseMoved"?0:1
+                    }));
+                }
+                await view.CallDevToolsProtocolMethodAsync("Emulation.setEmulatedMedia","""{"features":[{"name":"prefers-reduced-motion","value":"no-preference"},{"name":"prefers-reduced-transparency","value":"no-preference"}]}""");
+                await Eval("""
+                    show(0);applyLook({...prefs,theme:'light'});
+                    window.bounds=el=>el.getBoundingClientRect();
+                    window.lens=navGlass.pill;
+                    window.aligned=(a,b)=>Math.abs(bounds(a).left-bounds(b).left)<2&&Math.abs(bounds(a).right-bounds(b).right)<2;
+                    window.frameAt=(a,t)=>{a.pause();a.currentTime=a.effect.getTiming().duration*t};
+                    window.onTrack=(el)=>{let r=bounds(el);return el.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2))};
+                    window.knob=el=>parseFloat(getComputedStyle(el,'::before').translate);
+                    """);
+                await WaitFor("motionOK()&&aligned(lens,$('p0'))&&$('places').offsetWidth>0");
+                await GlassPointer("#p4");
+                await WaitFor("!!lens.parentElement.style.getPropertyValue('--light-x')");
+                await Eval("window.flight=lens.getAnimations().find(a=>a.id==='glassSlide');frameAt(flight,.32)");
+                await CheckGlass("page===0&&$('p0').getAttribute('aria-current')==='page'&&onTrack($('p4'))","hover keeps the page and buttons in place");
+                await CheckGlass("flight.effect.getTiming().duration===440&&bounds(lens).width>bounds($('p4')).width*1.1","navigation stretches mid-slide");
+                await Capture("Stretch");
+                await Eval("frameAt(flight,.69)");
+                await CheckGlass("bounds(lens).x>bounds($('p4')).x&&bounds(lens).height>bounds($('p4')).height","brief overshoot and compression");
+                await Eval("frameAt(flight,.4);window.midGlass=bounds(lens)");
+                await GlassPointer("#p3");
+                await CheckGlass("Math.abs(bounds(lens).x-midGlass.x)<3&&Math.abs(bounds(lens).width-midGlass.width)<3","reverse from the rendered lens");
+                await GlassPointer("#q");
+                await WaitFor("!lens.getAnimations().length&&aligned(lens,$('p0'))");
+                await CheckGlass("page===0&&aligned(placeGlass.pill,all('[data-placeview]')[0])","leaving restores the active button");
+                await GlassPointer("#places button.on","mousePressed",true);
+                await GlassPointer("#places button:not(.on)","mouseMoved",true);
+                await CheckGlass("!$('browserFiles').hidden&&!!placeGlass.pill.style.transform","drag follows the mouse without committing");
+                await GlassPointer("#places button:not(.on)","mouseReleased");
+                await WaitFor("!$('pins').hidden&&!placeGlass.pill.getAnimations().length");
+                await CheckGlass("aligned(placeGlass.pill,all('[data-placeview]')[1])&&all('[data-placeview]')[1].getAttribute('aria-pressed')==='true'","release selects favorites once");
+                await Eval("all('[data-placeview]')[0].click();$('recursive').click()");
+                await WaitFor("knob($('recursive'))>10.8&&!$('recursive').getAnimations({subtree:true}).length");
+                await CheckGlass("$('recursive').checked&&Math.abs(knob($('recursive'))-11)<.2","search switch settles at its checked stop");
+                await Capture("GlassDesk");
+                await Eval("$('recursive').click();$('viewGrid').click()");
+                await CheckGlass("!tiles&&$('viewGrid').querySelector('.ico').getAnimations().some(a=>a.id==='glassPulse')","view change gives immediate icon feedback");
+                await Eval("$('viewGrid').click();menu({preventDefault(){},stopPropagation(){},clientX:500,clientY:270},[['打开目录','folder'],['新建文件夹','newdir'],['复制路径','copy']])");
+                await CheckGlass("getComputedStyle($('menu')).backdropFilter.includes('blur')&&$('menu').getAnimations().some(a=>a.id==='glassMenu')","translucent menu with animated entrance");
+                await Capture("GlassMenu");
+                await view.CallDevToolsProtocolMethodAsync("Emulation.setEmulatedMedia","""{"features":[{"name":"prefers-reduced-transparency","value":"reduce"}]}""");
+                await WaitFor("getComputedStyle($('menu')).backdropFilter==='none'&&getComputedStyle(lens).backdropFilter==='none'");
+                Ok(true,"reduced transparency switches the menu and lens to solid surfaces");
+                await view.CallDevToolsProtocolMethodAsync("Emulation.setEmulatedMedia","""{"features":[{"name":"prefers-reduced-motion","value":"no-preference"}]}""");
+                await Eval("hideMenu();settings();$('dense').checked=false;getComputedStyle($('dense'),'::before').translate");
+                await WaitFor("knob($('dense'))===0&&!$('dense').getAnimations({subtree:true}).length");
+                await Eval("""
+                    $('dense').click();knob($('dense'));
+                    window.sw=$('dense').getAnimations({subtree:true}).find(a=>a.transitionProperty==='--nexus-switch-progress');
+                    frameAt(sw,.19);
+                    """);
+                await CheckGlass("knob($('dense'))>6&&knob($('dense'))<10&&new DOMMatrixReadOnly(getComputedStyle($('dense'),'::before').transform).a>1.2","settings knob stretches in transit");
+                await CheckGlass("(frameAt(sw,.44),knob($('dense'))>16)","knob passes its stop before settling");
+                await Eval("sw.play();$('dense').click()");
+                await WaitFor("!$('dense').checked&&knob($('dense'))===0");
+                await Eval("document.querySelector('[data-config=\"1\"]').click()");
+                await CheckGlass("configGlass.pill.getAnimations().some(a=>a.id==='glassSlide')","settings tab uses a live lens");
+                await Eval("document.querySelector('[data-config=\"0\"]').click();$('zoom').value='120';$('zoom').dispatchEvent(new Event('change'));document.querySelector('[data-theme=dark]').click()");
+                await WaitFor("aligned(configGlass.pill,document.querySelector('[data-config].on'))&&aligned(lens,$('p0'))&&app.dataset.tone==='dark'");
+                await Capture("DarkSettings");
+                await CheckGlass("$('dialog').scrollWidth<=$('dialog').clientWidth+1&&onTrack($('dense'))","dark settings scale without clipping or losing hits");
+                await Eval("$('dense').click();$('reduceMotion').click();$('dense').click()");
+                await CheckGlass("!motionOK()&&knob($('dense'))===0&&!configGlass.pill.getAnimations().length","live reduced motion stops the spring");
+                await Eval("$('cancel').click();applyLook({...prefs,theme:'dark'})");
+                await WaitFor("!configGlass&&motionOK()&&aligned(lens,$('p0'))");
+                await Capture("DarkDesk");
+                await Eval("$('libraryToggle').click()");
+                await WaitFor("!stopRailMotion&&$('library').hidden");
+                await Eval("""
+                    $('libraryToggle').click();
+                    for(const a of $('desk').getAnimations({subtree:true}).filter(a=>a.id.startsWith('rail')))frameAt(a,.36);
+                    window.gripX=bounds($('leftSplit')).x;window.openWidth=bounds($('library')).width;
+                    """);
+                await CheckGlass("onTrack($('leftSplit'))&&gripX>10&&gripX<bounds($('library')).width-5","visible moving separator owns its hit target");
+                await GlassPointer("#leftSplit","mousePressed",true);
+                await CheckGlass("!stopRailMotion&&$('leftSplit').classList.contains('drag')","grabbing the opening edge interrupts the slide");
+                await GlassPointer("#leftSplit","mouseMoved",true,45);
+                await GlassPointer("#leftSplit","mouseReleased");
+                await CheckGlass("!$('leftSplit').classList.contains('drag')&&bounds($('library')).width>openWidth+30","real drag continues after interrupting the slide");
+                await CheckGlass("!window.lastError&&all('.glassLens').length===2","no duplicate indicators or script errors");
+                WriteResult("PASSED\n"+string.Join("\n",lines));return;
+            }
+            if(Environment.GetEnvironmentVariable("NEXUS_MOTION")=="1"){
+                async Task MotionCheck(string expression,string message){
+                    var pass=await Eval("Boolean("+expression+")");
+                    if(pass!="true")throw new Exception(message+": "+await Eval("[window.lastError,$('toast').textContent,document.activeElement.id,document.body.innerText.slice(-140)]"));
+                    Ok(true,message);
+                }
+                lines.Add("WebView2 prefers reduced motion = "+await Eval("systemMotion.matches"));
+                await view.CallDevToolsProtocolMethodAsync("Emulation.setEmulatedMedia","""{"features":[{"name":"prefers-reduced-motion","value":"no-preference"}]}""");
+                await Eval("""
+                    show(0);applyLook({...prefs,theme:'light'});
+                    window.fileNamed=name=>all('[data-file]').find(b=>base(b.title)===name);
+                    window.pressMotion=key=>document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true,cancelable:true}));
+                    window.simDrag=(el,type,ctrlKey=false)=>el.dispatchEvent(new DragEvent(type,{bubbles:true,cancelable:true,dataTransfer:window.dt,clientX:450,clientY:340,ctrlKey}));
+                    window.beginMotionDrag=el=>{window.dt=new DataTransfer();simDrag(el,'dragstart')};
+                    window.targetDir=()=>fileNamed('设计文档')
+                    """);
+                await WaitFor("motionOK()&&fileNamed('横图.png')?.querySelector('.thumb')?.naturalWidth>0");
+                await MotionCheck("($('p3').click(),navGlass.pill.getAnimations().length===1&&page===3)","navigation moves to AI");
+                await MotionCheck("($('p0').click(),navGlass.pill.getAnimations().length===1&&page===0)","navigation can reverse immediately");
+                await MotionCheck("""
+                    (targetDir().dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,clientX:innerWidth-2,clientY:innerHeight-2})),
+                      $('menu').getAnimations().length===1&&$('menu').offsetTop+$('menu').offsetHeight<=app.clientHeight)
+                    ""","context menu opens inside lower-right edge");
+                await Eval("hideMenu();fileNamed('横图.png').scrollIntoView({block:'nearest'});fileNamed('横图.png').click()");
+                await MotionCheck("(pressMotion(' '),active.endsWith('横图.png')&&!!document.querySelector('.previewFlight'))","space opens from thumbnail");
+                await WaitFor("document.querySelector('#stage img')?.naturalWidth>0&&!document.querySelector('.previewFlight')");
+                await MotionCheck("(preview(rows.find(f=>f.name==='方图.png').path),!!document.querySelector('.lastPhoto'))","photo remains visible while the replacement decodes");
+                await WaitFor("document.querySelector('#stage img')?.naturalWidth===700&&!document.querySelector('.lastPhoto')");
+                await Eval("preview(rows.find(f=>f.name==='横图.png').path)");
+                await WaitFor("document.querySelector('#stage img')?.naturalWidth>0&&!document.querySelector('.lastPhoto')");
+                await Eval("pressMotion('ArrowRight');pressMotion('ArrowLeft')");
+                await WaitFor("active.endsWith('横图.png')&&document.querySelector('#stage img')?.naturalWidth>0");
+                await MotionCheck("(pressMotion('Escape'),!active&&!!document.querySelector('.previewFlight')&&document.activeElement===$('filebox'))","close back to selected file after switching");
+                await WaitFor("!document.querySelector('.previewFlight')&&fileNamed('横图.png').classList.contains('chosen')");
+                await Eval("""
+                    window.pauseRails=()=>{
+                        for(const a of $('desk').getAnimations({subtree:true}).filter(a=>a.id.startsWith('rail'))){
+                            a.pause();a.currentTime=a.effect.getTiming().duration*.26
+                        }
+                    };
+                    window.railX=()=> $('library').getBoundingClientRect().right;
+                    window.pinnedToggle=()=>{
+                        const b=$('libraryToggle'),r=b.getBoundingClientRect();
+                        return r.left>=0&&r.left<22&&b.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2))
+                    };
+                    window.originalWidth=railX();$('libraryToggle').click();pauseRails();window.slideX=railX();
+                    """);
+                await MotionCheck("$('library').hidden&&slideX>8&&slideX<originalWidth-8&&pinnedToggle()","rail physically slides with a stationary toggle");
+                await MotionCheck("""
+                    $('desk').getAnimations({subtree:true}).filter(a=>a.id.startsWith('rail')).every(a=>a.effect.getKeyframes().every(f=>!('width' in f)))
+                    ""","rail transitions do not animate layout width");
+                await Capture("RailMidpoint");
+                await MotionCheck("""
+                    (() => {
+                        const visible=all('#filebox.tiles [data-file]').map(el=>el.getBoundingClientRect());
+                        return visible.length>4&&visible.every((a,i)=>visible.slice(i+1).every(b=>
+                            a.right<=b.left+1||a.left>=b.right-1||a.bottom<=b.top+4||a.top>=b.bottom-4))
+                            &&$('deep').getBoundingClientRect().right<=document.querySelector('#explorer .filters').getBoundingClientRect().left
+                    })()
+                    ""","no crossing file tiles or overlapping search controls mid-slide");
+                await MotionCheck("($('libraryToggle').click(),Math.abs(railX()-slideX)<2&&pinnedToggle())","reverse motion continues from current on-screen edge");
+                await Eval("pauseRails()");
+                await Capture("RailReopen");
+                await MotionCheck("$('filebox').scrollWidth<=$('filebox').clientWidth+1","no horizontal overflow during reversal");
+                await MotionCheck("document.querySelector('#directoryHead h2').getBoundingClientRect().left>=$('libraryToggle').getBoundingClientRect().right","title clears toggle on reversal");
+                await Eval("$('desk').getAnimations({subtree:true}).filter(a=>a.id.startsWith('rail')).forEach(a=>a.play())");
+                await WaitFor("!stopRailMotion&&Math.abs(railX()-originalWidth)<2");
+                await Eval("$('railClose').click();pauseRails();window.rightEdge=$('filesRail').getBoundingClientRect().left");
+                await MotionCheck("($('infoToggle').click(),Math.abs($('filesRail').getBoundingClientRect().left-rightEdge)<2)","right rail reverses without jumping");
+                await WaitFor("!stopRailMotion&&!$('filesRail').hidden");
+                await Eval("$('libraryToggle').click()");
+                await Eval("$('libraryToggle').click();$('railClose').click();$('infoToggle').click()");
+                await WaitFor("!$('library').hidden&&!$('filesRail').hidden&&!document.querySelector('.railLeaving,.slidingRail')");
+                await MotionCheck("(all('[data-placeview]')[1].click(),!$('pins').hidden&&$('pins').getAnimations().some(a=>a.id==='surfaceReveal'))","directory to favorites transition");
+                await MotionCheck("(all('[data-placeview]')[0].click(),!$('browserFiles').hidden&&$('browserFiles').getAnimations().some(a=>a.id==='surfaceReveal'))","favorites to directory transition");
+                await MotionCheck("(changeTree('collapse',current),$('dirs').getAnimations({subtree:true}).some(a=>a.id==='treeDisclosure'))","directory chevron rotates on collapse");
+                await Eval("changeTree('expand',current)");
+                await WaitFor("opened.has(current)&&document.querySelector('#dirs [data-leaf]')");
+                await MotionCheck("($('viewGrid').click(),!tiles&&$('filebox').getAnimations().some(a=>a.id==='surfaceReveal'))","list settles in place");
+                await MotionCheck("($('viewGrid').click(),tiles&&$('filebox').getAnimations().some(a=>a.id==='surfaceReveal'))","grid settles in place");
+                await WaitFor("fileNamed('横图.png')?.querySelector('.thumb')?.naturalWidth>0");
+                await WaitFor("!surfaceMotions.has($('filebox'))");
+                var hoverPoint=JsonSerializer.Deserialize<double[]>(await Eval("(()=>{const r=targetDir().getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})()"))!;
+                await view.CallDevToolsProtocolMethodAsync("Input.dispatchMouseEvent",JsonSerializer.Serialize(new{type="mouseMoved",x=hoverPoint[0],y=hoverPoint[1],buttons=0}));
+                await WaitFor("new DOMMatrixReadOnly(getComputedStyle(targetDir().querySelector('.badge')).transform).a>1.05");
+                Ok(true,"folder icon lifts on real mouse hover");
+                await view.CallDevToolsProtocolMethodAsync("Input.dispatchMouseEvent","""{"type":"mouseMoved","x":1,"y":1,"buttons":0}""");
+                await Eval("""
+                    fileNamed('横图.png').click();
+                    fileNamed('方图.png').dispatchEvent(new MouseEvent('click',{ctrlKey:true,bubbles:true}));
+                    """);
+                await MotionCheck("all('#filebox.tiles .chosen').length===2&&all('#filebox.tiles .chosen').every(el=>getComputedStyle(el,'::after').content!=='none')","two grid selection markers");
+                await Capture("MultiSelection");
+                await Eval("beginMotionDrag(fileNamed('横图.png'));simDrag(targetDir(),'dragover')");
+                await MotionCheck("fileLift.card.querySelector('b')?.textContent==='2'&&dropHint.textContent.includes('移动到')&&targetDir().classList.contains('dropTarget')","two-file badge and move target");
+                await MotionCheck("(simDrag(targetDir(),'dragover',true),dropHint.textContent.includes('复制到'))","Ctrl changes to copy");
+                await Eval("simDrag(fileNamed('横图.png'),'dragend');targetDir().click();beginMotionDrag(targetDir());simDrag(fileNamed('效果图'),'dragover',true)");
+                await MotionCheck("dropHint.textContent.includes('普通文件')&&fileNamed('效果图').classList.contains('dropBlocked')","Ctrl on folder rejected before drop");
+                await Eval("simDrag(targetDir(),'dragend')");
+                await WaitFor("!draggedFiles&&!document.querySelector('.fileLift,.fileLifted,.dropTarget,.dropBlocked')&&dropHint.hidden");
+                await Eval("$('quick').value='复核封面';$('quickSave').click()");
+                await WaitFor("prefs.todos.length===1&&$('joblist').querySelector('input')");
+                await Eval("$('quick').value='复核封面';$('quickSave').click()");
+                await WaitFor("prefs.todos.length===2&&all('[data-done]').length===2");
+                await Eval("$('jobsView').selectedIndex=1;drawJobs();window.firstTodo=prefs.todos[0].id;window.secondTodo=prefs.todos[1].id");
+                await MotionCheck("(todoRow(firstTodo).querySelector('input').click(),todoRow(firstTodo).classList.contains('done'))","immediate checkmark on original row");
+                await WaitFor("todoById(firstTodo).done&&!!document.querySelector('#toast button')");
+                await Eval("todoRow(secondTodo).querySelector('input').click()");
+                await WaitFor("todoById(secondTodo).done&&!todoChanges.size&&!all('[data-done]').length");
+                await Eval("document.querySelector('#toast button').click()");
+                await WaitFor("!todoById(secondTodo).done&&todoById(firstTodo).done&&all('[data-done]').length===1");
+                Ok(new Workspace(data,TestRoots).State.Todos.Single(t=>!t.Done).Id==JsonSerializer.Deserialize<string>(await Eval("secondTodo")),"undo identifies latest of two equally titled tasks on disk");
+                await Capture("Workbench");
+                await Eval("settings();$('reduceMotion').click()");
+                await MotionCheck("!motionOK()","live reduce motion preview");
+                await Eval("$('cancel').click()");
+                await MotionCheck("motionOK()","cancel restores motion");
+                await Eval("settings();$('reduceMotion').click();$('accept').click()");
+                await WaitFor("!draft&&prefs.reduceMotion&&!motionOK()");
+                Ok(new Workspace(data,TestRoots).State.ReduceMotion,"reduced motion persisted");
+                await MotionCheck("($('p3').click(),$('p0').click(),$('libraryToggle').click(),$('libraryToggle').click(),!navGlass.pill.getAnimations().length&&!stopRailMotion)","reduced motion skips navigation and rail animations");
+                await MotionCheck("(fileNamed('横图.png').click(),pressMotion(' '),!!active&&!previewFlight)","instant preview when reduced");
+                await Eval("pressMotion('Escape');todoRow(secondTodo).querySelector('input').click()");
+                await WaitFor("todoById(secondTodo).done&&!todoChanges.size");
+                await MotionCheck("!window.lastError&&!active&&!document.querySelector('.previewFlight')","settled without script errors");
+                // A second list request supersedes the first while the tree is opening a file.
+                // Hold the replacement until the first request has definitely resolved.
+                await Eval("all('[data-dir]').find(b=>b.title===targetDir().title).click()");
+                await WaitFor("base(current)==='设计文档'&&rows.length===1&&!loadingFolder");
+                await Eval("""
+                    window.realListRpc=rpc;
+                    window.pendingLists=[];
+                    rpc=(cmd,...args)=>cmd!=='list'?realListRpc(cmd,...args):
+                        new Promise(resolve=>pendingLists.push(()=>resolve(realListRpc(cmd,...args))));
+                    window.treeTarget=all('[data-leaf]').find(b=>base(b.title)==='横图.png');
+                    treeTarget.click();
+                    treeTarget.dispatchEvent(new KeyboardEvent('keydown',{key:' ',bubbles:true,cancelable:true}));
+                    $('refresh').click();
+                    rpc=realListRpc;
+                    pendingLists[0]()
+                    """);
+                await WaitFor("pendingLists.length===2&&!rpcMap.size");
+                await Eval("pendingLists[1]()");
+                await WaitFor("!loadingFolder&&rows.some(f=>f.name==='横图.png')");
+                await WaitFor("active===treeTarget.title||$('toast').textContent==='文件已不可用'");
+                await MotionCheck("active===treeTarget.title&&$('toast').textContent!=='文件已不可用'","tree preview waits for superseding folder refresh");
+                WriteResult("PASSED\n"+string.Join("\n",lines));return;
+            }
+            if(Environment.GetEnvironmentVariable("NEXUS_OPENFILES")=="1"){
+                async Task DoubleClick(string selector){
+                    var xy=JsonSerializer.Deserialize<double[]>(await Eval("(()=>{const b="+selector+";b.scrollIntoView({block:'nearest'});const r=b.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})()"))!;
+                    for(int n=1;n<=2;n++){
+                        foreach(var type in new[]{"mousePressed","mouseReleased"})
+                            await view.CallDevToolsProtocolMethodAsync("Input.dispatchMouseEvent",JsonSerializer.Serialize(new{
+                                type,x=xy[0],y=xy[1],button="left",buttons=type=="mousePressed"?1:0,clickCount=n
+                            }));
+                    }
+                }
+                Ok(CanOpenFile("Demo.DoCx")&&CanOpenFile("demo.pdf")&&!CanOpenFile("run.js")&&!CanOpenFile("run.py")&&!CanOpenFile("run.exe"),"system open policy");
+                // Capture requests before dispatch. Self-check must never launch any external application.
+                await Eval("""
+                    show(0);openLibrary();
+                    window.openCalls=[];window.liveRpc=rpc;
+                    rpc=async(cmd,args,files)=>{
+                        if(cmd!=='open')return liveRpc(cmd,args,files);
+                        openCalls.push(base(args.path));
+                        return {snapshot:{state:prefs,roots,dataDir},reveal:false}
+                    };
+                    window.rowFor=ext=>all('[data-file]').find(b=>b.title.endsWith(ext));
+                    window.leafFor=ext=>all('[data-leaf]').find(b=>b.title.endsWith(ext));
+                    window.sendKey=(key,altKey=false)=>document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key,altKey,bubbles:true,cancelable:true}));
+                    """);
+                await WaitFor("rowFor('.txt')?.offsetWidth&&leafFor('.txt')?.offsetWidth");
+                await Eval("rowFor('.txt').click()");
+                Ok(await Eval("!active&&!openCalls.length&&selection()[0].name.endsWith('.txt')")=="true","single click only selects");
+                await DoubleClick("rowFor('.txt')");
+                Ok(await Eval("!active&&openCalls.join()==='展厅迭代记录.txt'")=="true","grid double click opens once");
+                await Eval("$('viewGrid').click()");
+                await DoubleClick("rowFor('.pdf')");
+                Ok(await Eval("!active&&openCalls.length===2&&openCalls.at(-1)==='入口方案.pdf'")=="true","list double click opens once");
+                await DoubleClick("leafFor('.txt')");
+                Ok(await Eval("!active&&openCalls.length===3&&openCalls.at(-1)==='展厅迭代记录.txt'")=="true","tree double click opens once");
+                await Eval("sendKey('Enter');sendKey(' ')");
+                await WaitFor("active.endsWith('.txt')&&document.querySelector('#stage pre')");
+                Ok(await Eval("openCalls.length===4&&openCalls.at(-1)==='展厅迭代记录.txt'")=="true","tree Enter opens and Space previews");
+                await Eval("window.initialPreview=active;sendKey('ArrowRight')");
+                Ok(await Eval("active&&initialPreview!==active")=="true","right advances preview");
+                await Eval("sendKey('ArrowLeft');rowFor('.md').click()");
+                Ok(await Eval("active===initialPreview&&selection()[0].name.endsWith('.md')")=="true","left returns and sidebar click keeps current preview");
+                await DoubleClick("rowFor('.md')");
+                Ok(await Eval("active===initialPreview&&openCalls.length===5&&openCalls.at(-1)==='分区灯光说明.md'")=="true","sidebar double click opens only selected file");
+                await Eval("sendKey(' ')");
+                await WaitFor("active.endsWith('.md')&&document.querySelector('.markdown textarea')");
+                Ok(await Eval("document.activeElement===$('stage')")=="true","Markdown preview does not take input focus");
+                await Eval("sendKey(' ')");
+                Ok(await Eval("!active&&!mdDrafts.size&&sel.name.endsWith('.md')")=="true","Space closes and keeps the row selected");
+                await Eval("sendKey('Escape');settings(1)");
+                Ok(await Eval("!picked.size&&$('doubleClickFile').value==='system'")=="true","Esc clears selection and system is default");
+                await Capture("OpenPreference");
+                await Eval("$('doubleClickFile').value='preview';$('cancel').click()");
+                Ok(!ws.State.PreviewOnDoubleClick&&await Eval("!prefs.previewOnDoubleClick")=="true","cancel leaves preference unchanged");
+                await Eval("settings(1);$('doubleClickFile').value='preview';$('accept').click()");
+                await WaitFor("!draft&&prefs.previewOnDoubleClick");
+                Ok(new Workspace(data,TestRoots).State.PreviewOnDoubleClick,"preview preference survives reload");
+                await DoubleClick("rowFor('.txt')");
+                await WaitFor("active.endsWith('.txt')");
+                await Eval("sendKey('Enter');sendKey('Escape')");
+                Ok(await Eval("!active&&openCalls.length===6&&openCalls.at(-1)==='展厅迭代记录.txt'")=="true","internal double click, external Enter, Esc closes");
+                await Eval("clearTimeout(timer);$('toast').style.opacity=0;window.settled=false;requestAnimationFrame(()=>requestAnimationFrame(()=>window.settled=true))");
+                await WaitFor("settled");
+                await Eval("rowFor('.txt').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:500,clientY:350}))");
+                Ok(await Eval("all('[data-act]')[0].textContent.includes('快速预览')&&all('[data-act]')[1].textContent.includes('用默认应用打开')")=="true","separate context actions");
+                await Capture("FileActions");
+                Ok(await Eval("$('menu').offsetHeight>0&&document.querySelector('#menu kbd').textContent==='Space'")=="true","visible context shortcuts");
+                await Eval("all('[data-act]')[0].click()");
+                await WaitFor("active.endsWith('.txt')");
+                await Eval("sendKey(' ');rowFor('.zip').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}))");
+                Ok(await Eval("all('[data-act]')[1].textContent.includes('在资源管理器中显示')&&!$('menu').textContent.includes('用默认应用打开')")=="true","restricted file menu only offers location and preview");
+                await Eval("hideMenu();rowFor('设计文档').click();sendKey('Enter')");
+                await WaitFor("base(current)==='设计文档'&&rowFor('说明书.txt')");
+                await DoubleClick("leafFor('说明书.txt')");
+                await WaitFor("base(active)==='说明书.txt'");
+                await Eval("sendKey('ArrowLeft',true)");
+                await WaitFor("current===roots[0].path&&!active&&rowFor('.txt')");
+                await Eval("sendKey('ArrowRight',true)");
+                await WaitFor("base(current)==='设计文档'&&!active&&rowFor('说明书.txt')");
+                Ok(await Eval("openCalls.length===6&&!window.lastError")=="true","folder Enter, tree preview preference and Alt navigation");
+                WriteResult("PASSED\n"+string.Join("\n",lines));return;
+            }
+            if(Environment.GetEnvironmentVariable("NEXUS_FILE_ICONS")=="1"){
+                await Eval("show(0);window.iconAt=ext=>all('[data-file]')[display.findIndex(f=>f.name.endsWith('.'+ext))]?.querySelector('.formatGlyph text')?.textContent");
+                await WaitFor("iconAt('docx')==='W'");
+                Ok(await Eval("['pdf','pptx','cpp','py','html','js'].map(iconAt).join(',')==='PDF,P,C++,Py,5,JS'")=="true","distinct document and code glyphs");
+                Ok(await Eval("fileView({name:'dir.js',isDir:true,kind:'文件夹'})[0]==='folder' && fileView({name:'x.custom',kind:'其他'})[0]==='file'")=="true","folder and unknown fallback");
+                await Eval("save('remember',{path:display.find(f=>f.name.endsWith('.custom')).path}).then(drawRecents)");
+                await WaitFor("document.querySelector('[data-opened] .formatGlyph')&&!document.querySelector('[data-opened] text')");
+                await Eval("applyLook({...prefs,theme:'light',compactRows:true})");
+                await Capture("Files");
+                Ok(await Eval("all('.fname .suffix').some(s=>s.textContent==='.docx'&&s.previousElementSibling.scrollWidth>s.previousElementSibling.clientWidth&&s.clientWidth>=s.scrollWidth-1)")=="true","long name keeps extension");
+                await Eval("applyLook({...prefs,theme:'dark',compactRows:false});all('[data-file]').find(b=>b.title.endsWith('.pptx')).click()");
+                await Capture("DarkGrid");
+                Ok(await Eval("all('[data-file]').every(el=>el.querySelector('.fname').getBoundingClientRect().bottom<=el.getBoundingClientRect().bottom+1)")=="true","tile names stay inside their cards");
+                await Eval("settings(5);$('iconExt').value='.CUSTOM';$('iconExt').oninput();document.querySelector('[data-format=py]').click()");
+                await Eval("applyLook({...draft,theme:'light'})");
+                await Capture("Icons");
+                Ok(await Eval("$('iconHint').textContent.includes('Python')&&document.querySelector('#iconChoices [aria-pressed=true]').dataset.format==='py'&&$('iconChoices').scrollWidth<=$('iconChoices').clientWidth+1")=="true","icon preview and selection agree");
+                await Eval("$('cancel').click()");
+                Ok(await Eval("!prefs.fileIcons.custom")=="true","cancel discards changes");
+                await Eval("settings(5);$('iconExt').value='CUSTOM';$('iconExt').oninput();document.querySelector('[data-format=py]').click();$('accept').click()");
+                await WaitFor("!draft&&iconAt('custom')==='Py'&&recentIcon('x.CUSTOM').includes('>Py<')&&all('.treeFile').some(b=>b.title.endsWith('.custom')&&b.querySelector('text')?.textContent==='Py')");
+                Ok(await Eval("document.querySelector('[data-opened] text')?.textContent==='Py'")=="true","recent file refreshes without reopening");
+                await Eval("settings(5);all('[data-theme]')[0].click();$('iconsReset').click()");
+                Ok(await Eval("!Object.keys(draft.fileIcons).length&&prefs.fileIcons.custom==='py'&&app.dataset.tone==='dark'")=="true","reset all stays in draft");
+                await Eval("$('cancel').click()");
+                Ok(new Workspace(data,TestRoots).State.FileIcons["custom"]=="py","case-insensitive override saved and reloaded");
+                await Eval("$('viewGrid').click();settings(5);document.querySelector('[data-rule=custom]').click();$('iconReset').click();$('accept').click()");
+                await WaitFor("!draft&&!prefs.fileIcons.custom&&!iconAt('custom')&&iconAt('pdf')==='PDF'");
+                Ok(new Workspace(data,TestRoots).State.FileIcons.Count==0,"reset persists and list refreshes");
+                await Eval("clearTimeout(timer);$('toast').style.opacity=0;applyLook({...prefs,theme:'light',compactRows:true});$('filebox').scrollTop=0");
+                await Capture("List");
+                await Eval("settings(5);applyLook({...draft,theme:'dark'});app.style.zoom=1;app.style.width='980px';app.style.height='498px'");
+                Ok(await Eval("!window.lastError&&$('iconChoices').scrollWidth<=$('iconChoices').clientWidth+1&&$('accept').getBoundingClientRect().bottom<=app.getBoundingClientRect().bottom+1")=="true","narrow settings keep save button visible");
+                WriteResult("PASSED\n"+string.Join("\n",lines));return;
+            }
             if(Environment.GetEnvironmentVariable("NEXUS_TREEKEYS")=="1"){
                 Directory.CreateDirectory(Path.Combine(TestRoots[0],"设计文档","子目录","下一级"));
                 await Eval("""
@@ -428,8 +859,9 @@ internal sealed partial class MainWindow {
                 Ok(ws.State.Pins.Count==1,"shortcut triggers folder favorite and closes tip");
                 await Hover("refresh","刷新当前目录","F5");
                 await Hover("pinFolder","取消收藏当前目录","Ctrl+D");
-                await Hover("addDirectory","添加文件夹到工作目录","Ctrl+Shift+O");
-                await Capture("BottomHint");
+                await Hover("addRoot","添加工作目录","Ctrl+Shift+O");
+                Ok(await Eval("!$('addDirectory')&&$('tipNote').textContent.includes('粘贴路径')")=="true","single add button with path hint");
+                await Capture("AddRootHint");
                 await Hover("settings","打开设置","Ctrl+,");
                 await MovePointer("dirs");
                 await WaitFor("$('actionTip').hidden&&!$('settings').hasAttribute('aria-describedby')");
@@ -465,7 +897,13 @@ internal sealed partial class MainWindow {
                 await Eval("$('overflow').click()");
                 Ok(await Eval("all('#menu kbd').length===5&&$('menu').textContent.includes('Ctrl+Shift+E')&&$('menu').textContent.includes('Ctrl+O')")=="true","collapsed toolbar menu shows actual keys");
                 await Eval("hideMenu();proportions.leftSplit=.29;prefs.zoom=120;applyLook(prefs);fit();if($('library').hidden)$('libraryToggle').click()");
-                await WaitFor("$('explore').offsetWidth>0&&Number(app.style.zoom)>1");
+                // At 120% the directory can become an overlay. Its buttons have
+                // layout width while they are still travelling in from offscreen.
+                await WaitFor("!stopRailMotion&&$('explore').offsetWidth>0&&Number(app.style.zoom)>1");
+                Ok(await Eval("""
+                    (()=>{const b=$('explore'),r=b.getBoundingClientRect();
+                      return b.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2))})()
+                    """)=="true","zoomed directory button accepts the pointer after slide-in");
                 await Hover("explore","在资源管理器中打开当前目录","Ctrl+Shift+E");
                 Ok(await Eval("!window.lastError")=="true","no script errors at increased scale");
                 WriteResult("PASSED\n"+string.Join("\n",lines));return;
@@ -518,6 +956,8 @@ internal sealed partial class MainWindow {
                 await WaitFor("dirNamed('回收还原验证')&&leafNamed('项目演示.zip')");
                 await Eval("dirNamed('设计文档').querySelector('[data-toggle]').click()");
                 await WaitFor("leafNamed('说明书.txt')");
+                await Eval("leafNamed('展厅迭代记录.txt').click();pressKey(' ',{},leafNamed('展厅迭代记录.txt'))");
+                await WaitFor("base(active)==='展厅迭代记录.txt'");
                 await Eval("selectPair();dragTo(leafNamed('展厅迭代记录.txt'),dirNamed('设计文档'))");
                 await WaitFor("!mutating&&active.includes('设计文档')&&leafNamed('项目演示.zip')?.title.includes('设计文档')");
                 Ok(!File.Exists(notes)&&!File.Exists(archive)&&File.Exists(inNotes)&&File.Exists(inArchive),"plain group drag moves both originals and refreshes expanded branch");
@@ -561,13 +1001,13 @@ internal sealed partial class MainWindow {
                 var other2=Directory.CreateDirectory(Path.Combine(Directory.GetParent(data)!.FullName,"外部文档")).FullName;
                 var other3=Directory.CreateDirectory(Path.Combine(Directory.GetParent(data)!.FullName,"视频素材")).FullName;
                 File.WriteAllText(Path.Combine(other,"校对.txt"),"保留");
-                await Eval("window.outsideFolder="+JsonSerializer.Serialize(other)+"; $('addDirectory').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}));all('[data-act]').find(b=>b.textContent==='粘贴文件夹路径').click();$('goPath').value=outsideFolder;$('accept').click()");
+                await Eval("window.outsideFolder="+JsonSerializer.Serialize(other)+"; $('addRoot').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}));all('[data-act]').find(b=>b.textContent==='粘贴文件夹路径').click();$('goPath').value=outsideFolder;$('accept').click()");
                 await WaitFor("current===outsideFolder&&leafNamed('校对.txt')&&$('pop').style.display!=='flex'");
-                Ok(new Workspace(data,TestRoots).State.Extra.Contains(other)&&await Eval("$('addDirectory').offsetHeight>=30")=="true","add folder by path is visible, opened and persisted");
+                Ok(new Workspace(data,TestRoots).State.Extra.Contains(other)&&await Eval("$('addRoot').offsetHeight>0&&$('directoryHead').contains($('addRoot'))")=="true","add folder by path is visible, opened and persisted");
                 await Eval("addDirectories('rootPath',outsideFolder)");
                 await WaitFor("rpcMap.size===0");
                 Ok(ws.State.Extra.Count==1,"duplicate folder not added twice");
-                var dropAt=JsonSerializer.Deserialize<double[]>(await Eval("(()=>{const r=$('addDirectory').getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})()"))!;
+                var dropAt=JsonSerializer.Deserialize<double[]>(await Eval("(()=>{const r=$('addRoot').getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})()"))!;
                 foreach(string type in new[]{"dragEnter","dragOver","drop"})
                     await view.CallDevToolsProtocolMethodAsync("Input.dispatchDragEvent",JsonSerializer.Serialize(new{
                         type,x=dropAt[0],y=dropAt[1],data=new{items=Array.Empty<object>(),files=new[]{other2,other3},dragOperationsMask=1}
@@ -599,7 +1039,9 @@ internal sealed partial class MainWindow {
                     """);
                 await WaitFor("testLeaf('E.txt')?.offsetWidth>0");
                 await ClickLeaf("A.txt");
-                Ok(await Eval("base(active)==='A.txt'&&treeNames()==='A.txt'")=="true","single click previews file");
+                Ok(await Eval("!active&&treeNames()==='A.txt'")=="true","single click selects without preview");
+                await Eval("treeKey(' ')");
+                await WaitFor("base(active)==='A.txt'&&treeNames()==='A.txt'");
                 await ClickLeaf("D.txt",8);
                 Ok(await Eval("treeNames()==='A.txt,B.txt,C.txt,D.txt'&&base(active)==='A.txt'&&$('activity').textContent.includes('4 项')")=="true","Shift selects inclusive range without changing preview");
                 await WaitFor("$('stage').textContent.includes('A.txt')");
@@ -630,8 +1072,11 @@ internal sealed partial class MainWindow {
                 await Eval("treeKey('Delete')");
                 Ok(await Eval("!treeNames()&&!selection().length&&$('pop').style.display!=='flex'&&base(active)==='A.txt'")=="true","empty selection never deletes focused or previewed file");
                 await ClickLeaf("C.txt");
+                Ok(await Eval("treeNames()==='C.txt'&&base(active)==='A.txt'")=="true","selection leaves current preview unchanged");
+                await Eval("treeKey(' ')");
+                await WaitFor("base(active)==='C.txt'");
                 await ClickLeaf("E.txt",2);
-                Ok(await Eval("treeNames()==='C.txt,E.txt'")=="true","Ctrl retains plain-click preview selection");
+                Ok(await Eval("treeNames()==='C.txt,E.txt'")=="true","Ctrl retains the file previewed with Space");
                 await Eval("""
                     const transfer=new DataTransfer();
                     testLeaf('C.txt').dispatchEvent(new DragEvent('dragstart',{bubbles:true,dataTransfer:transfer}));
@@ -656,14 +1101,18 @@ internal sealed partial class MainWindow {
                     testLeaf('A.txt').click();
                     testLeaf('D.txt').dispatchEvent(new MouseEvent('click',{ctrlKey:true,bubbles:true}));
                     """);
-                await WaitFor("current===roots[0].path&&rows.some(f=>f.name==='D.txt')");
-                Ok(await Eval("treeNames()==='A.txt,D.txt'&&selection().length===2")=="true","Ctrl during cross-directory navigation retains first file");
+                Ok(await Eval("base(current)==='设计文档'&&!active&&treeNames()==='A.txt,D.txt'&&selection().length===2")=="true","cross-directory selection leaves the current folder unchanged");
                 await Eval("testLeaf('D.txt').dispatchEvent(new KeyboardEvent('keydown',{key:'x',ctrlKey:true,bubbles:true,cancelable:true}))");
                 Ok(await Eval("cutBuffer.map(f=>f.name).join(',')==='A.txt,D.txt'")=="true","Ctrl+X targets only the group");
                 await Eval("treeKey('Escape');treeKey('Escape')");
+                await ClickLeaf("A.txt");
+                await Eval("treeKey(' ')");
+                await WaitFor("current===roots[0].path&&base(active)==='A.txt'&&rows.some(f=>f.name==='D.txt')");
                 await ClickLeaf("说明书.txt");
+                Ok(await Eval("current===roots[0].path&&base(active)==='A.txt'&&treeNames()==='说明书.txt'")=="true","single click across folders leaves preview in place");
+                await Eval("treeKey(' ')");
                 await WaitFor("base(active)==='说明书.txt'");
-                Ok(await Eval("treeNames()==='说明书.txt'&&!treePicking")=="true","plain click into a different folder still previews");
+                Ok(await Eval("base(current)==='设计文档'&&treeNames()==='说明书.txt'&&!treePicking")=="true","Space previews the file in its own folder");
                 WriteResult("PASSED\n"+string.Join("\n",lines));return;
             }
             if(Environment.GetEnvironmentVariable("NEXUS_WORKLINKS")=="1"){
@@ -786,7 +1235,7 @@ internal sealed partial class MainWindow {
                 await WaitFor("findItem('说明书.txt')");
                 await Eval("findItem('说明书.txt').click();key('F2');$('renameInput').value='中文.txt';key('Enter')");
                 await WaitFor("!mutating&&findItem('中文.txt')");
-                await Eval("findItem('中文.txt').click();key('Enter')");
+                await Eval("findItem('中文.txt').click();key(' ')");
                 await WaitFor("active.endsWith('中文.txt')&&$('stage').innerText.includes('自测文件')");
                 Ok(await Eval("$('filePanel').parentElement.id==='filesRail'")=="true","preview and rail");
                 await Eval("returnFolder();$('up').click()");
@@ -813,8 +1262,8 @@ internal sealed partial class MainWindow {
                 WriteResult("PASSED\n"+string.Join("\n",lines));return;
             }
             if(Environment.GetEnvironmentVariable("NEXUS_FILE_TEST")=="1"){
-                await Eval("show(0);openLibrary();window.sample=display.findIndex(f=>f.name.endsWith('.txt'));all('[data-file]')[sample].dispatchEvent(new MouseEvent('dblclick'))");
-                await WaitFor("active.endsWith('.txt')");
+                await Eval("show(0);openLibrary()");
+                await PreviewRow(".txt");
                 await Eval("document.body.dispatchEvent(new KeyboardEvent('keydown',{key:'Delete',shiftKey:true,bubbles:true}))");
                 Ok(await Eval("$('dialog').textContent.includes(active)&&$('accept').classList.contains('permanent')")=="true","permanent delete confirmation identifies file");
                 await Eval("$('cancel').click()");
@@ -875,7 +1324,7 @@ internal sealed partial class MainWindow {
                 Ok(await Eval("$('pop').style.display!=='flex'&&$('toast').textContent.includes('工作根目录')")=="true","Delete protects tree root");
                 await Eval("$('q').value='设计文档';query()");
                 await WaitFor("display.length===1&&display[0].path===dest.title");
-                await Eval("all('[data-file]')[0].click()");
+                await Eval("all('[data-file]')[0].click();$('filebox').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}))");
                 await WaitFor("current===dest.title&&rows.some(f=>f.path===child)");
                 await PressDelete();
                 await WaitFor("!mutating&&current===roots[0].path&&!rows.some(f=>f.path===dest.title)");
@@ -901,7 +1350,7 @@ internal sealed partial class MainWindow {
                 await WaitFor("all('[data-leaf]').some(b=>b.title===child)");
                 Ok(await Eval("all('[data-leaf]').filter(b=>b.title.startsWith(dest.title)).length===3")=="true","expanded tree shows three child files");
                 await ClickTree("all('[data-leaf]').find(b=>b.title===child)");
-                await WaitFor("active===child&&sel?.path===child&&all('[data-leaf].selected').some(b=>b.title===child)");
+                await WaitFor("!active&&selection().length===1&&selection()[0].path===child&&all('[data-leaf].selected').some(b=>b.title===child)");
                 await PressDelete();
                 await WaitFor("!mutating&&!rows.some(f=>f.path===child)");
                 Ok(Directory.Exists(folder)&&!File.Exists(Path.Combine(folder,"说明书.txt"))&&await Eval("$('pop').style.display!=='flex'&&current===dest.title")=="true","click tree file then Delete silently recycles only that file");
@@ -1106,7 +1555,8 @@ internal sealed partial class MainWindow {
             }
             Ok(await Eval("page===3&&prefs.theme==='system'&&app.dataset.tone===(osDark.matches?'dark':'light')")=="true","system theme and inbox on first launch");
             if(Environment.GetEnvironmentVariable("NEXUS_BOARD_ONLY")=="1"){
-                await Eval("show(0);window.pick=ext=>all('[data-file]')[display.findIndex(f=>f.name.endsWith(ext))].dispatchEvent(new MouseEvent(active?'click':'dblclick'));pick('.txt')");
+                await Eval("show(0)");
+                await PreviewRow(".txt");
                 await WaitFor("$('stage').querySelector('pre')?.textContent.includes('自测')");
                 await Eval("$('inspect').click()");
                 await Eval("$('note').value='sample';$('note').oninput({target:$('note')});$('saveNote').click()");
@@ -1116,27 +1566,30 @@ internal sealed partial class MainWindow {
                 await Eval("$('infoToggle').click();document.querySelector('[data-attach]').click()");
                 await WaitFor("page===0&&$('note')?.value==='sample'&&sel?.path===active");
                 Ok(true,"text, note and task roundtrip");
-                await Eval("pick('.png')");
+                await PreviewRow(".png");
                 await WaitFor("document.querySelector('#stage img')?.naturalWidth===100");
                 await Eval("$('compare').click();$('moreZoom').click()");
                 await WaitFor("all('.pane').length===2&&scalePct===125&&document.querySelector('#stage pre')");
-                await Eval("$('compare').click();pick('.pdf')");
+                await Eval("$('compare').click()");
+                await PreviewRow(".pdf");
                 await WaitFor("document.querySelector('#stage img')?.naturalWidth>0&&all('.caption button').length===2");
                 await Eval("all('.caption button')[1].click()");
                 await WaitFor("document.querySelector('.caption').innerText.includes('2 / 2')");
                 Ok(true,"image, compare, zoom and PDF paging");
-                await Eval("pick('.wav')");
+                await PreviewRow(".wav");
                 await WaitFor("document.querySelector('audio')?.duration>0");
                 Ok(true,"audio metadata");
-                await Eval("pick('.webm')");
+                await PreviewRow(".webm");
                 await WaitFor("document.querySelector('video')?.videoWidth===300");
                 Ok(true,"local WebM metadata");
-                await Eval("pick('.html')");
+                await PreviewRow(".html");
                 await WaitFor("document.querySelector('#stage pre')?.textContent.length===131072&&!window.executed");
                 Ok(true,"inert source and preview limit");
-                await Eval("pick('.xlsx')");
+                await PreviewRow(".xlsx");
                 await WaitFor("$('stage').innerText.includes('解码失败') && !!document.querySelector('#stage .message button')");
-                await Eval("openLibrary();pick('.png');$('tiles').click();applyLook({...prefs,theme:'dark'})");
+                await Eval("openLibrary()");
+                await PreviewRow(".png");
+                await Eval("$('tiles').click();applyLook({...prefs,theme:'dark'})");
                 await WaitFor("document.querySelector('.thumb')?.naturalWidth>0");
                 Ok(await Eval("['#library','#filesRail','#viewer','header'].every(q=>{let x=document.querySelector(q);return x.scrollWidth<=x.clientWidth+1})&&!window.lastError")=="true","wide dark");
                 await Capture("Wide");
@@ -1226,7 +1679,8 @@ internal sealed partial class MainWindow {
                     await Drag("rightSplit","#filesRail",-47);
                     await Eval("$('compare').click()");
                     await WaitFor("all('#stage img').length===2&&all('#stage img').every(i=>i.naturalWidth>0)");
-                    await Eval("$('compare').click();all('[data-file]')[display.findIndex(x=>x.name.endsWith('.md'))].click()");
+                    await Eval("$('compare').click()");
+                    await PreviewRow(".md");
                     await WaitFor("document.querySelector('.markdown textarea')?.value.includes('降低远景')");
                     await Eval("all('[data-opened]')[1].click()");
                     await WaitFor("active.endsWith('.png')&&all('[data-opened]')[0].title===active");
@@ -1468,7 +1922,8 @@ internal sealed partial class MainWindow {
             await Eval("$('local').textContent='测试样本';sel=null;renderFiles();clearTimeout(timer);$('toast').style.opacity=0");
             await Capture("Desk");
             Ok(await Eval("$('mailarea').hidden&&!$('tasks').hidden&&$('viewer').clientWidth>$('desk').clientWidth*.5&&document.querySelector('#filebox').scrollWidth<=document.querySelector('#filebox').clientWidth+1")=="true","layout");
-            await Eval("all('[data-file]')[display.findIndex(f=>!f.isDir)].dispatchEvent(new MouseEvent(active?'click':'dblclick')); document.querySelector('#linkJob').click()");
+            await PreviewRow();
+            await Eval("document.querySelector('#linkJob').click()");
             await WaitFor("document.getElementById('todoTitle')!==null");
             await Capture("LinkTodo");
             await Eval("closeModal();$('p3').click();all('[data-msg]')[0].click()");
@@ -1543,6 +1998,7 @@ internal sealed partial class MainWindow {
             await Eval("app.style.zoom=1;app.style.width='980px';app.style.height='498px';app.classList.add('compact','narrow')");
             Ok(await Eval("['header','#assetRows','#scenePage','#toolStrip','.sceneMain','.sceneSide'].every(q=>{const e=document.querySelector(q);return e.scrollWidth<=e.clientWidth+1})")=="true","toolbox narrow layout");
             await Eval("$('p4').click()");
+            await WaitFor("displayedPage===4&&!!$('fpsTarget')");
             Ok(await Eval("document.querySelector('.perfBody').scrollWidth<=document.querySelector('.perfBody').clientWidth+1 && $('fpsTarget').value==='30'")=="true","performance narrow layout and filters retained");
             await Eval("fit();$('settings').click();$('restoreLook').click();$('accept').click()");
             await WaitFor("draft===null&&prefs.theme==='system'");

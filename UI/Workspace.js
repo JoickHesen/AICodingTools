@@ -15,15 +15,17 @@ chrome.webview.addEventListener('message',({data:r})=>{
     rpcMap.delete(r.id);
     if(r.ok)a.resolve(r.result);else a.reject(new Error(r.error));
 });
-function notice(s){$('toast').textContent=s;$('toast').style.opacity=1;clearTimeout(timer);timer=setTimeout(()=>$('toast').style.opacity=0,3500)}
+/* MOTION */
 window.addEventListener('unhandledrejection',e=>{notice(e.reason?.message||String(e.reason));e.preventDefault()});
 window.addEventListener('error',e=>{window.lastError=e.message;notice('页面异常 · '+e.message)});
 function hideMenu(){$('menu').style.display=$('workMenu').style.display='none'}
 function modal(title,body){
-    hideMenu();clearTimeout(timer);$('toast').style.opacity=0;html('dialog','<div class="bt"><h2>'+safe(title)+'</h2>'+btn('close','close','关闭')+'</div>'+body);
+    configGlass?.dispose();configGlass=null;
+    hideMenu();dismissNotice();html('dialog','<div class="bt"><h2>'+safe(title)+'</h2>'+btn('close','close','关闭')+'</div>'+body);
     $('pop').style.display='flex';$('dialog').scrollTop=0;action('close',closeModal);
 }
 function closeModal(){
+    configGlass?.dispose();configGlass=null;
     $('pop').style.display='none';html('dialog','');
     if(draft){draft=null;$('dialog').classList.remove('config');applyLook(prefs)}
 }
@@ -40,6 +42,7 @@ function menu(e,items,commands=[]){
     m.style.display='block';let z=Number(app.style.zoom)||1;
     m.style.left=clamp(e.clientX/z,4,app.clientWidth-m.offsetWidth-8)+'px';
     m.style.top=clamp(e.clientY/z,4,app.clientHeight-m.offsetHeight-8)+'px';
+    revealMenu(m,e.clientX/z,e.clientY/z);
     all('[data-act]').forEach((b,i)=>{
         const sub=items[i][3]
         if(sub){
@@ -69,7 +72,6 @@ const base=p=>p.split('\\').filter(Boolean).pop()||p, under=(p,r)=>p.toLowerCase
 let prefs,roots,dataDir,current='',root='',historyBack=[],historyNext=[],opened=new Set(),treeCache=new Map(),rows=[],display=[],sel=null,category=0,sortBy='name',reverse=false,problem='',resultText='',busy=false;
 const kinds=['全部','文档','视频','图片','资产','Demo','代码','其他'];
 const kindView={'文件夹':['folder','#eeb879'],'文档':['file','#80b6ff'],'视频':['video','#f39ad5'],'图片':['image','#66daba'],'资产':['cube','#a998ff'],'Demo':['stack','#efb468'],'代码':['code','#7bdbe4'],'其他':['file','#a4b0c7']};
-const fileIcon=f=>badge(...(kindView[f.kind]||kindView['其他']));
 function snapshot(d){
     prefs=d.state;roots=d.roots;dataDir=d.dataDir;
 
@@ -85,39 +87,58 @@ function breadParts(p){
     let parts=[r];for(let step of p.slice(r.length).split('\\').filter(Boolean)){let pr=parts.at(-1);parts.push(pr+(pr.endsWith('\\')?'':'\\')+step)}
     return parts
 }
-function drawTree(){
+// Buttons stay in their final positions. Only labels and artwork move, so a
+// second click, range selection or drag still hits the expected row.
+function revealTreeBranch(node,angle){
+    const arrow=node.querySelector('.toggleDir .ico'),opening=node.getAttribute('aria-expanded')==='true';
+    if(!arrow)return;
+    const stop=opening?'90deg':'0deg',ease='cubic-bezier(.2,.76,.24,1)';
+    arrow.animate([{rotate:angle},{rotate:stop}],{duration:155,easing:ease,id:'treeDisclosure'});
+    const bounds=$('dirs').getBoundingClientRect();
+    if(node.getBoundingClientRect().bottom<bounds.top)return;
+    // Bound the work even when a branch contains thousands of entries.
+    const visible=[];
+    for(let row=node.nextElementSibling;row&&visible.length<24;row=row.nextElementSibling){
+        if(row.getBoundingClientRect().top>=bounds.bottom)break;
+        visible.push(row)
+    }
+    for(const [i,row] of visible.entries()){
+        const child=opening&&under(row.title,node.title);
+        const options={duration:child?175:155,delay:child?Math.min(i,5)*10:0,
+            fill:'backwards',easing:ease,id:'treeDisclosure'};
+        const start={opacity:child ? .12 : .48,translate:'0 '+(opening?-6:6)+'px'};
+        for(const el of row.querySelectorAll(':scope > .ico,:scope > .grow'))
+            el.animate([start,{opacity:1,translate:'none'}],options)
+    }
+}
+function drawTree(changedPath=''){
+    const path=typeof changedPath==='string'?changedPath:'';
+    const selector=path&&'[data-dir][title="'+CSS.escape(path)+'"]';
+    const prior=selector&&motionOK()&&!draggedFiles&&!pendingFolder&&$('dirs').querySelector(selector);
+    const arrow=prior&&prior.getAttribute('aria-expanded')!==String(opened.has(path))&&prior.querySelector('.toggleDir .ico');
+    const angle=arrow&&arrow.getBoundingClientRect().width?getComputedStyle(arrow).rotate:null;
     const editingTree=pendingFolder?.fields[1]===document.activeElement;
     let nodes=[];
-    function leaf(f,parent,level){
-        const i=nodes.push({f,parent})-1,[icon,color]=kindView[f.kind]||kindView['其他'];
+    function leaf(f,level){
+        const i=nodes.push({f})-1,[icon,color]=fileView(f);
         return '<button class="item treeFile'+(treeSelected(f.path)?' selected':'')+'" data-leaf="'+i+'" title="'+safe(f.path)+
-            '" style="padding-left:'+Math.min(105,level*15+24)+'px;--kind:'+color+'">'+ic(icon)+'<span class="grow cut">'+safe(f.name)+'</span></button>'
+            '" style="padding-left:'+Math.min(105,level*15+24)+'px;--kind:'+color+'">'+fileGlyph(icon)+'<span class="grow cut">'+safe(f.name)+'</span></button>'
     }
     function row(p,label,level,rootItem){
         let i=nodes.length;nodes.push({p,rootItem});let kids=treeCache.get(p);
-        return '<button class="item '+(rootItem?'root':'')+(p===current?' on':'')+'" style="padding-left:'+Math.min(84,level*15+3)+'px" title="'+safe(p)+'" data-dir="'+i+'"><span class="toggleDir" data-toggle="'+i+'">'+(kids?.length===0&&!rootItem?'':ic(opened.has(p)?'down':'next'))+'</span>'+ic(rootItem?'drive':'folder')+'<span class="grow cut">'+safe(label)+'</span>'+(rootItem?'<span class="mono">'+(rootItem.available?safe(p.slice(0,2)):'离线')+'</span>':'')+'</button>'+
-          (opened.has(p)&&kids?kids.map(x=>x.isDir?row(x.path,x.name,level+1,null):leaf(x,p,level+1)).join(''):'')
+        return '<button class="item '+(rootItem?'root':'')+(p===current?' on':'')+'" style="padding-left:'+Math.min(84,level*15+3)+'px" title="'+safe(p)+'" data-dir="'+i+'" aria-expanded="'+opened.has(p)+'"><span class="toggleDir" data-toggle="'+i+'">'+(kids?.length===0&&!rootItem?'':ic('next'))+'</span>'+(rootItem?ic('drive'):fileGlyph('folder'))+'<span class="grow cut">'+safe(label)+'</span>'+(rootItem?'<span class="mono">'+(rootItem.available?safe(p.slice(0,2)):'离线')+'</span>':'')+'</button>'+
+          (opened.has(p)&&kids?kids.map(x=>x.isDir?row(x.path,x.name,level+1,null):leaf(x,level+1)).join(''):'')
     }
     html('dirs',roots.map(x=>row(x.path,base(x.path),0,x)).join(''));
     treeFiles=new Map(nodes.filter(n=>n.f).map(({f})=>[f.path,f]));
     if(treePicking){pruneSelection(treeFiles);markSelection()}
     for(const b of all('[data-leaf]')){
-        const {f,parent}=nodes[b.dataset.leaf];
-        b.onclick=async e=>{
+        const {f}=nodes[b.dataset.leaf];
+        b.onclick=e=>{
             if(e.target.closest('input'))return;
-            if(e.ctrlKey||e.shiftKey){
-                e.preventDefault();chooseTreeFile(e,f);return
-            }
-            clearFolderSelection();
-            if(current!==parent||$('q').value||category){
-                const pending=visit(parent);
-                // Keep the initial file if Ctrl is pressed before listing finishes.
-                anchor=f.path;picked.add(anchor);
-                await pending;
-                if(treePicking||anchor!==f.path)return
-            }
-            if(current===parent)preview(f.path)
+            chooseTreeFile(e,f)
         };
+        b.ondblclick=e=>activateEntry(e,f);
         b.oncontextmenu=e=>{
             if(!picked.has(f.path))chooseTreeFile({},f);
             menuFor(e,f)
@@ -139,7 +160,12 @@ function drawTree(){
         menu(e,items)
     });
     mountFolderDraft(true,editingTree);
-    drawPlaces()
+    drawPlaces();
+    if(selector){
+        const node=$('dirs').querySelector(selector);
+        if(node&&angle)revealTreeBranch(node,angle);
+        return node
+    }
 }
 let treeRevision=0,treeExpanding=false;
 function stopTreeExpansion(){
@@ -156,8 +182,7 @@ async function changeTree(mode,path,restoreFocus=false){
     const revision=treeRevision;
     if($('library').hidden)$('libraryToggle').click();
     function render(){
-        drawTree();
-        const node=all('[data-dir]').find(b=>b.title===path);
+        const node=drawTree(path);
         if(restoreFocus)node?.focus({preventScroll:true});
         node?.scrollIntoView({block:'nearest'});
     }
@@ -242,11 +267,10 @@ async function addDirectories(cmd='addRoot',path='',files=null){
     notice(result.added?'已添加 '+result.added+' 个工作目录':'已打开现有工作目录')
 }
 action('addRoot',()=>addDirectories())
-action('addDirectory',()=>addDirectories())
 $('dirs').oncontextmenu=e=>menu(e,[['添加文件夹','plus',()=>addDirectories()],['粘贴文件夹路径','folder',()=>addressBar(true)]])
-$('addDirectory').oncontextmenu=$('dirs').oncontextmenu
+$('addRoot').oncontextmenu=$('dirs').oncontextmenu
 function droppingFolders(e){
-    return !draggedFiles&&(e.target.closest('#addDirectory')||e.target.closest('#library')&&
+    return !draggedFiles&&(e.target.closest('#addRoot')||e.target.closest('#library')&&
         Array.from(e.dataTransfer.items).some(item=>item.webkitGetAsEntry?.()?.isDirectory))
 }
 function header(){
@@ -269,13 +293,17 @@ function selectFolder(path){
     selectedFolder=path;
     return pending
 }
-async function visit(p,remember=true){
+async function visit(p,remember=true,resetView=false,direction=0){
     stopTreeExpansion();
     closeFolderDraft();clearFolderSelection();
     if(!p)return;
+    if(!ready||!current||current===p||resetView)direction=0;
+    else if(!direction)direction=under(current,p)?-1:1;
+    stopFolderArrival();
     if(remember&&current&&current!==p){historyBack.push(current);historyNext=[]}
     rememberView();
-    const saved=remember&&p!==current?null:views.get(p);
+    const saved=resetView||(remember&&p!==current)?null:views.get(p);
+    clearTimeout(refreshTimer);
     current=p;sel=null;rows=[];problem='';resetSelection();
     category=saved?.category||0;sortBy=saved?.sortBy||'name';reverse=!!saved?.reverse;
     $('q').value=saved?.q||'';$('recursive').checked=!!saved?.deep;clearTimeout(findTimer);
@@ -284,16 +312,34 @@ async function visit(p,remember=true){
     display=[];
     thumbObserver.disconnect();
     html('filebox',empty('正在读取目录…'));
+    $('filebox').firstElementChild.classList.add('folderLoading');
     header();
-    const pending=query(true,saved?.path),stamp=listing;
-    await pending;
+    let pending=query(true,saved?.path,true,direction);
+    const stamp=listing;
+    // A refresh may supersede this request while rows are still empty. Keep callers
+    // such as tree preview waiting for the replacement, unless we navigated away.
+    while(true){
+        await pending;
+        if(current!==p||!loadingFolder||pending===latestListing)break;
+        pending=latestListing;
+    }
     if(stamp===listing&&current===p&&saved&&!active&&!treePicking){
         if(sel)picked.add(sel.path);
         markSelection();folderInfo();$('filebox').scrollTop=saved.scroll;
     }
 }
-let loadingFolder=false;
-async function query(updateTree=false,choose=null,reveal=true){
+let loadingFolder=false,latestListing,folderArrival;
+function stopFolderArrival(){folderArrival?.cancel();folderArrival=null}
+window.addEventListener('motionchange',()=>{
+    stopFolderArrival();
+    for(const a of $('dirs').getAnimations({subtree:true}))if(a.id==='treeDisclosure')a.cancel()
+});
+for(const type of ['pointerdown','keydown','dragstart'])$('filebox').addEventListener(type,stopFolderArrival,true);
+function query(...args){
+    latestListing=loadListing(...args);
+    return latestListing;
+}
+async function loadListing(updateTree=false,choose=null,reveal=true,direction=0){
     const oldTop=$('filebox').scrollTop,stamp=++listing,p=current,q=$('q').value.trim();
     const missing=[],revision=treeRevision;
     $('activity').textContent='正在读取目录…';
@@ -317,8 +363,14 @@ async function query(updateTree=false,choose=null,reveal=true){
     if(stamp!==listing)return;
     loadingFolder=false;
     header();
-    if(!missing.length)drawTree();
+    if(!missing.length)drawTree(direction?current:'');
     renderFiles();$('filebox').scrollTop=updateTree&&!pendingFolder?oldTop:0;
+    if(direction&&motionOK()&&!active&&!draggedFiles&&!pendingFolder&&!problem&&page===0){
+        const box=$('filebox');
+        folderArrival=box.animate([{opacity:.46,translate:direction*9+'px 0'},{opacity:1,translate:'none'}],
+            {duration:175,easing:'cubic-bezier(.2,.76,.24,1)',id:'folderArrival'});
+        folderArrival.onfinish=e=>{if(folderArrival===e.target)folderArrival=null}
+    }
     if(!missing.length)return;
     // Ancestors are optional. A slow or inaccessible parent must not block the file view.
     for(const part of missing){
@@ -330,9 +382,9 @@ async function query(updateTree=false,choose=null,reveal=true){
             if(!treeCache.has(part))treeCache.set(part,d.files.filter(f=>!f.link));
         }catch{break}
     }
-    if(stamp===listing)drawTree();
+    if(stamp===listing)drawTree(direction?current:'');
 }
-function travel(from,to){if(!from.length)return;to.push(current);visit(from.pop(),false)}
+function travel(from,to){if(!from.length)return;to.push(current);visit(from.pop(),false,false,from===historyBack?-1:1)}
 action('back',()=>travel(historyBack,historyNext));action('forward',()=>travel(historyNext,historyBack));
 action('up',()=>{const p=breadParts(current).at(-2);if(p){historyBack.push(current);historyNext=[];visit(p,false)}});action('refresh',async()=>{treeCache.clear();await query(true);for(let r of roots)if(opened.has(r.path)&&!treeCache.has(r.path))await expand(r.path).catch(()=>{});drawTree()});
 $('q').oninput=()=>{clearTimeout(findTimer);findTimer=setTimeout(()=>query(),260)};$('recursive').onchange=()=>query();
@@ -341,17 +393,40 @@ async function shell(p,reveal=false){let v=await rpc(reveal?'explorer':'open',{p
 action('explore',()=>shell(current,true));
 async function copyPath(p){await rpc('copyPath',{path:p});notice('已复制路径')}
 async function openPlace(p){
-    const r=await rpc('classify',{path:p});show(0);
+    const r=await rpc('classify',{path:p});await show(0,true);
     if(r){choosePlace(0);await visit(p);openLibrary();return}
     await locate(p)
 }
-function openEntry(f){if(f.link){notice('链接请从资源管理器打开');return}return f.isDir?visit(f.path):shell(f.path)}
+const openExtensions=new Set();
+function openEntry(f){
+    if(f.link)return notice('链接请从资源管理器打开');
+    return f.isDir?selectFolder(f.path):shell(f.path)
+}
+function activateEntry(e,f){
+    if(e.button!==0||e.ctrlKey||e.shiftKey||e.altKey||e.metaKey||e.target.closest('input'))return;
+    if(!f.isDir&&prefs.previewOnDoubleClick)return enterFile(f);
+    return openEntry(f)
+}
 function menuFor(e,f){
     const p=f.path;
     if(picked.has(p)&&picked.size>1)return selectionMenu(e);
-    menu(e,[[f.isDir?'进入文件夹':'打开','go',()=>openEntry(f)],['在资源管理器中显示','folder',()=>shell(p,true)],['复制完整路径','copy',()=>copyPath(p)],...(f.link?[]:[workMenu([p])]),[prefs.pins.includes(p)?'取消收藏':'收藏','fav',()=>pin(p)],...(f.link?[]:f.isDir?[pasteItem(p),...folderDeleteItems(p)]:[
-        ['复制文件','copy',()=>copyFile(p)],['剪切文件','copy',()=>cutItems([f])],['重命名文件','pencil',()=>renameInline(f)],['删除文件','trash',()=>deleteFile(f)]
-    ])])
+    const actions=[],commands=[];
+    if(f.isDir)actions.push(['进入文件夹','go',()=>openEntry(f)]);
+    else if(!f.link){
+        actions.push([p===active?'关闭预览':'快速预览','eye',()=>quickPreview([f])]);
+        commands.push('space');
+        if(openExtensions.has('.'+iconExtension(f)))actions.push(['用默认应用打开','external',()=>openEntry(f)]);
+        // For restricted types Enter points to the Explorer action immediately below.
+        commands.push('enter')
+    }
+    actions.push(['在资源管理器中显示','folder',()=>shell(p,true)],['复制完整路径','copy',()=>copyPath(p)]);
+    if(!f.link)actions.push(workMenu([p]));
+    actions.push([prefs.pins.includes(p)?'取消收藏':'收藏','fav',()=>pin(p)]);
+    if(!f.link){
+        if(f.isDir)actions.push(pasteItem(p),...folderDeleteItems(p));
+        else actions.push(['复制文件','copy',()=>copyFile(p)],['剪切文件','copy',()=>cutItems([f])],['重命名文件','pencil',()=>renameInline(f)],['删除文件','trash',()=>deleteFile(f)])
+    }
+    menu(e,actions,commands)
 }
 /* BOARD */
 function renderFiles(){
@@ -399,7 +474,7 @@ function inlineCreate(suffix='',path=current){
         if(current!==path)return;
         $('q').value='';category=0;await query(true,p);
         if(current!==path)return;
-        preview(p)
+        preview(p,suffix==='.md')
     }
 }
 action('mkdir',()=>inlineCreate());
@@ -428,61 +503,7 @@ async function addFiles(cmd,path,files=null,source=''){
        if(r.issues.length)modal('已复制 '+r.done.length+' 个文件','<p>'+safe(r.issues.join('\n'))+'</p>');else notice('已复制 '+r.done.length+' 个文件到 '+path)
    }finally{busy=false;b.innerHTML=old;b.disabled=false}
 }
-let draggedFiles=null,dropTarget=null;
-function highlightDrop(el){
-    dropTarget?.classList.remove('dropTarget');
-    dropTarget=el;el?.classList.add('dropTarget')
-}
-function destination(e){
-    if(page!==0||busy||mutating||$('pop').style.display==='flex'||$('newName')||$('renameInput'))return null;
-    if(!draggedFiles&&!e.dataTransfer.types.includes('Files'))return null;
-    if(droppingFolders(e))return {el:$('addDirectory'),roots:true};
-    const dir=e.target.closest('[data-dir],[data-trail]');
-    if(dir)return {el:dir,path:dir.title};
-    const row=e.target.closest('[data-file]'),entry=display[row?.dataset.file];
-    if(entry?.isDir)return entry.link?null:{el:row,path:entry.path};
-    if(e.target.closest('#filebox,#filePanel')&&!e.target.closest('input,textarea,select'))return {el:$('filebox'),path:current};
-    return null
-}
-document.addEventListener('dragover',e=>{
-    if(!draggedFiles&&!e.dataTransfer.types.includes('Files'))return;
-    e.preventDefault();
-    const target=destination(e);
-    highlightDrop(target?.el);
-    e.dataTransfer.dropEffect=!target?'none':!draggedFiles||e.ctrlKey?'copy':'move'
-});
-document.addEventListener('dragleave',e=>{if(!e.relatedTarget)highlightDrop(null)});
-document.addEventListener('dragend',()=>{draggedFiles=null;highlightDrop(null)});
-document.addEventListener('drop',e=>{
-    if(!draggedFiles&&!e.dataTransfer.types.includes('Files'))return;
-    e.preventDefault();highlightDrop(null);
-    const target=destination(e),source=draggedFiles;draggedFiles=null;
-    if(!target)return notice('请将文件拖到目标目录或文件列表');
-    if(target.roots)return addDirectories('dropRoots','',Array.from(e.dataTransfer.files));
-    if(source){
-        if(e.ctrlKey){
-            if(source.some(f=>f.isDir))return notice('拖动复制仅支持普通文件');
-            return addFiles('copyInto',target.path,null,source.map(f=>f.path))
-        }
-        const items=source.filter(f=>fileParent(f.path).toLowerCase()!==target.path.toLowerCase());
-        if(!items.length)return notice('所选项目已在此目录中');
-        changeEntries(items,'move',()=>target.path).catch(err=>notice(err.message))
-    }
-    else addFiles('dropFiles',target.path,Array.from(e.dataTransfer.files))
-});
 const day=()=>{let t=new Date();return [t.getFullYear(),String(t.getMonth()+1).padStart(2,'0'),String(t.getDate()).padStart(2,'0')].join('-')};
-function drawJobs(){
-    updateLinks();paintWorkDots();
-    $('pending').textContent=prefs.todos.filter(t=>!t.done).length;linkedJobs();
-    let view=$('jobsView').selectedIndex;
-    const today=day(),labels=['已逾期','今天','待处理','已完成'];
-    const group=t=>t.done?3:!t.due||t.due>today?2:t.due===today?1:0;
-    const data=prefs.todos.filter(t=>!jobFilter||workPaths(t).some(p=>under(p,jobFilter))).filter(t=>[true,!t.done,!t.done&&t.due&&t.due<=day(),t.done][view])
-        .sort((a,b)=>group(a)-group(b)||Number(b.important)-Number(a.important)||(a.due||'9999').localeCompare(b.due||'9999')||b.created-a.created);
-    html('joblist',data.map((t,i)=>(i&&group(data[i-1])===group(t)?'':'<h3 class="jobGroup">'+labels[group(t)]+'</h3>')+'<div class="job '+(t.done?'done':'')+'"><input type="checkbox" aria-label="完成待办" data-done="'+i+'" '+(t.done?'checked':'')+'><button class="grow" data-edit="'+i+'">'+(t.important?'<span class="gold">★</span>':'')+'<b>'+safe(t.title)+'</b>'+(byTask(t.taskId)?'<small class="parentTask cut">'+safe(byTask(t.taskId).title)+'</small>':'')+'</button>'+(workPaths(t).length?'<button title="打开关联文件" class="i" data-attach="'+i+'">'+ic('link')+'</button>':'')+(t.due?'<span class="chip '+(t.due<day()&&!t.done?'over':'')+'">'+(t.due===day()?'今天':safe(t.due.slice(5)))+'</span>':'')+'</div>').join('')||'<p class="small dim" style="padding:10px 0">这里还没有待办</p>');
-    wire('done',async(i,b)=>{try{await save('todo',{...data[i],done:b.checked})}finally{drawJobs()}});
-    wire('edit',i=>todoDlg(data[i]));wire('attach',i=>pathListDialog(data[i]))
-}
 $('jobsView').onchange=drawJobs;
 function dueField(){
     return `<div class="form" id="dueField">
@@ -714,6 +735,10 @@ function readMail(n){
 function filterPopup(open){
     $('filterPopup').hidden=!open;
     $('filterMail').setAttribute('aria-expanded',String(open));
+    if(open){
+        const el=$('filterPopup');
+        revealMenu(el,el.offsetLeft+el.offsetWidth-18,el.offsetTop)
+    }
 }
 action('filterMail',()=>filterPopup($('filterPopup').hidden));
 action('finishFilters',()=>filterPopup(false));
@@ -815,11 +840,12 @@ async function sync(manual=false){
 action('refreshMail',()=>sync(true));
 $('mailQuery').oninput=()=>drawFeed(true);
 function normalizeTheme(value){return value==='dark'||value==='light'?value:'system'}
-const defaultLook={theme:'system',accent:'violet',zoom:100,compactRows:false};
+const defaultLook={theme:'system',accent:'violet',zoom:100,compactRows:false,reduceMotion:false};
 const accents={violet:['紫藤','#bba7ff','#6643c4'],blue:['湖蓝','#85bcff','#1f63c4'],jade:['松绿','#6fdac3','#087460'],amber:['琥珀','#f7ba76','#98500d'],rose:['玫瑰','#fb9db5','#b22b56']};
 const osDark=matchMedia('(prefers-color-scheme:dark)');
 let draft=null;
 function applyLook(choice){
+    applyMotion(choice);
     const theme=normalizeTheme(choice.theme);
     const dark=theme==='system'?osDark.matches:theme==='dark';
     app.style.colorScheme=dark?'dark':'light';
@@ -842,6 +868,8 @@ function applyLook(choice){
         });
         $('zoom').value=choice.zoom;
         $('dense').checked=choice.compactRows;
+        $('reduceMotion').checked=!!choice.reduceMotion;
+        $('motionHint').textContent=systemMotion.matches?'已按 Windows 设置减少动态效果':'关闭位移、缩放和自动滚动，保留状态提示';
         $('toneName').textContent=accents[choice.accent][0];
     }
 }
@@ -865,7 +893,9 @@ function settings(section=0){
         <button data-config="2">${ic('inbox')}AI 协同</button>
         <button data-config="3">${ic('sliders')}软件更新</button>
         <button data-config="4">快捷键</button>
+        <button data-config="5">文件图标</button>
     </div><div class="configBody">
+    <div data-panel="5" id="iconPanel"></div>
     <div data-panel="4" id="keysPanel"></div>
     <div data-panel="0">
       <h3>主题</h3>
@@ -876,10 +906,13 @@ function settings(section=0){
       <label class="option"><div><b>界面缩放</b><small id="scaleHint">相对于窗口自适应大小</small></div>
         <select class="inp" id="zoom">${[85,90,100,110,120,125].map(x=>'<option value="'+x+'">'+x+'%</option>').join('')}</select></label>
       <label class="option"><div><b>紧凑列表</b><small>减少目录、文件、待办和消息的行间距</small></div><input type="checkbox" id="dense"></label>
+      <label class="option"><div><b>减少动态效果</b><small id="motionHint"></small></div><input type="checkbox" id="reduceMotion"></label>
     </div>
     <div data-panel="1">
       <label class="option"><b>启动时打开</b><select id="startPage" class="inp">
         <option value="desk">工作台</option><option value="inbox">AI 协同</option></select></label>
+      <label class="option"><b>双击文件</b><select id="doubleClickFile" class="inp">
+        <option value="system">使用系统默认应用</option><option value="preview">在 Nexus Studio 内预览</option></select></label>
       <div class="option"><div><b>本地数据目录</b><small class="mono">${safe(dataDir)}</small></div><button class="soft" id="dataDir">打开目录</button></div>
       <div class="option"><div><b>Nexus Studio</b><small>Windows x64 · 版本 ${safe(updateInfo.version)}</small></div><small>设置仅保存在本机</small></div>
     </div>
@@ -900,11 +933,17 @@ function settings(section=0){
     </div></div>`+ending('保存设置','<button id="restoreLook">恢复默认外观</button>'));
     const dialog=$('dialog');
     dialog.classList.add('config');
-    draft={...defaultLook,theme:normalizeTheme(prefs.theme),accent:prefs.accent||'violet',zoom:prefs.zoom||100,compactRows:!!prefs.compactRows};
+    draft={...defaultLook,theme:normalizeTheme(prefs.theme),accent:prefs.accent||'violet',zoom:prefs.zoom||100,compactRows:!!prefs.compactRows,reduceMotion:!!prefs.reduceMotion};
     setupKeys();
+    setupFileIcons();
     $('startPage').value=prefs.startInbox?'inbox':'desk';
+    $('doubleClickFile').value=prefs.previewOnDoubleClick?'preview':'system';
     $('auto').checked=prefs.sync;
     renderUpdate(updateInfo);
+    if(app.dataset.trial){
+        dialog.querySelector('[data-config="3"]').hidden=true;
+        if(section===3)section=0;
+    }
     $('checkUpdates').checked=!!prefs.checkUpdates;
     $('installUpdates').checked=!!prefs.installUpdates;
     $('checkUpdates').onchange=e=>{if(!e.target.checked)$('installUpdates').checked=false};
@@ -916,22 +955,27 @@ function settings(section=0){
         all('[data-panel]').forEach(el=>el.hidden=+el.dataset.panel!==i);
         $('restoreLook').hidden=i!==0;
         document.querySelector('.configBody').scrollTop=0;
+        configGlass?.select(true);
     }
     wire('config',switchTab);
     switchTab(section);
+    configGlass=glassTrack(dialog.querySelector('.configNav'));
     all('[data-theme]').forEach(b=>b.onclick=()=>{draft.theme=b.dataset.theme;applyLook(draft)});
     all('[data-accent]').forEach(b=>b.onclick=()=>{draft.accent=b.dataset.accent;applyLook(draft)});
     $('zoom').onchange=e=>{draft.zoom=+e.target.value;applyLook(draft)};
     $('dense').onchange=e=>{draft.compactRows=e.target.checked;applyLook(draft)};
+    $('reduceMotion').onchange=e=>{draft.reduceMotion=e.target.checked;applyLook(draft)};
     action('restoreLook',()=>{Object.assign(draft,defaultLook);applyLook(draft)});
     action('dataDir',()=>rpc('dataDir'));
     applyLook(draft);
     onAccept(async()=>{
-        const next={shortcuts:draft.shortcuts,theme:draft.theme,accent:draft.accent,compactRows:draft.compactRows,zoom:draft.zoom,
+        const next={fileIcons:draft.fileIcons,shortcuts:draft.shortcuts,theme:draft.theme,accent:draft.accent,compactRows:draft.compactRows,zoom:draft.zoom,reduceMotion:draft.reduceMotion,
             checkUpdates:$('checkUpdates').checked,installUpdates:$('installUpdates').checked,
+            previewOnDoubleClick:$('doubleClickFile').value==='preview',
             bot:prefs.bot||"全部",sync:$('auto').checked,startInbox:$('startPage').value==='inbox'};
         await save('settings',next);keyHints();
         closeModal();
+        drawFiles();drawTree();drawRecents();
         drawFeed();
         if(prefs.sync&&Date.now()-feed.time>120000)sync();
         notice('设置已保存');
@@ -940,36 +984,64 @@ function settings(section=0){
 action('settings',()=>settings());
 action('mailBack',()=>$('mailarea').classList.remove('reading'));
 action('botSettings',()=>settings(2));
-action('help',()=>modal('Nexus Studio · v1.3.0','<p>中央单击选择，双击预览。目录树和右侧文件列表可单击预览。</p><p>在左侧目录树中，按住 Shift 单击可连续选择文件，Ctrl 单击可加选或取消单个文件，Ctrl + Shift 单击可追加一段。按 Esc 退出多选。</p><p>我的待办位于工作文件下方，点击标题可折叠。右键「任务与待办」可新建、批量关联或解除关联。橙点表示有未完成任务或待办。我的待办旁的叠层按钮可查看所有任务。左侧底部的「添加文件夹」可添加多个本机目录，右键可粘贴文件夹路径。工作台内拖动默认同盘移动，按住 Ctrl 拖动文件可复制。外部拖入保留原件。</p><p>Ctrl + Z 可撤销本次会话的移动、重命名、复制、新建或移入回收站。Delete 直接移入回收站，Shift + Delete 确认后永久删除，无法撤销。</p><p>AI 协同提供独立的收件箱。可按状态和来源筛选，打开消息后标记已读或转为个人待办。</p><p>在设置的快捷键页可查看和修改按键。</p><p>场景工具箱可体验资产体检、批量处理、场景巡检、氛围管理和漫游辅助。关系图谱、场景工具箱与性能分析使用示例数据，退出后重置，不写入 UE 工程。</p>'));
-async function show(i){
+action('help',()=>modal('Nexus Studio · v1.3.0','<p>目录树、文件区和预览侧栏均可单击选中文件。双击默认用系统应用打开，可在「设置 → 通用」切换为内部预览。受限类型仅在资源管理器中定位。</p><p>默认快捷键：Enter 用系统应用打开，空格预览或关闭，预览时用左右方向键切换文件，Alt + 左右方向键浏览目录历史，Esc 退出预览或取消选择。</p><p>在左侧目录树中，按住 Shift 单击可连续选择文件，Ctrl 单击可加选或取消单个文件，Ctrl + Shift 单击可追加一段。按 Esc 退出多选。</p><p>我的待办位于工作文件下方，点击标题可折叠。右键「任务与待办」可新建、批量关联或解除关联。橙点表示有未完成任务或待办。我的待办旁的叠层按钮可查看所有任务。点击「工作目录」旁的「＋」可多选本机文件夹，右键点击可粘贴路径。也可将文件夹拖到「＋」上。工作台内拖动默认同盘移动，按住 Ctrl 拖动文件可复制。外部拖入保留原件。</p><p>Ctrl + Z 可撤销本次会话的移动、重命名、复制、新建或移入回收站。Delete 直接移入回收站，Shift + Delete 确认后永久删除，无法撤销。</p><p>AI 协同提供独立的收件箱。可按状态和来源筛选，打开消息后标记已读或转为个人待办。</p><p>在设置的快捷键页可查看和修改按键。</p><p>场景工具箱可体验资产体检、批量处理、场景巡检、氛围管理和漫游辅助。关系图谱、场景工具箱与性能分析使用示例数据，退出后重置，不写入 UE 工程。</p>'));
+let displayedPage=0,pageRequest=0,graphLoading
+function prepareGraph(){
+    const graph=$('graphFrame')
+    if(!graphLoading){
+        graphLoading=rpc('demo',{page:'graph'}).then(source=>new Promise(resolve=>{
+            graph.addEventListener('load',resolve,{once:true})
+            graph.srcdoc=source
+        })).finally(()=>{graphLoading=null})
+    }
+    return graphLoading
+}
+async function show(i,fade=false){
     clearFolderSelection();
     const jobs=i===5;
     if(jobs)i=0;
+    if(fade&&i===page&&!jobs&&(pageTransition||graphLoading&&i===1))return;
+    const request=++pageRequest;
+    stopPageFade();
     page=i;hideMenu();filterPopup(false);
-    if(jobs){openLibrary();toggleTasks(true)}
-    $('mailarea').classList.remove('reading');
-    const demo=i!==0&&i!==3;
-    if(i!==0){endFocus();all('#stage video,#stage audio').forEach(x=>x.pause())}
-    fit();
-    app.classList.toggle('inDemo',demo);
-    $('desk').hidden=i!==0;
-    $('mailarea').hidden=i!==3;
-    if(i===3&&feed.items.length)drawFeed();
-    $('activity').hidden=$('fileSep').hidden=i!==0;
-    keyHints();
     for(const button of all('header nav button')){
         const active=button.id==='p'+i;
         button.classList.toggle('on',active);
         button.setAttribute('aria-current',active?'page':'false');
     }
+    navGlass.select(ready);
     const graph=$('graphFrame');
-    graph.style.display=i===1?'block':'none';
-    $('scenePage').hidden=i!==2&&i!==4;
-    if(i===1&&!graph.srcdoc)graph.srcdoc=await rpc('demo',{page:'graph'});
-    if(i===2||i===4)sceneTools.open(i===4);
-    if(!demo&&prefs&&Date.now()-feed.time>120000)sync();
+    if(i===1&&(graphLoading||!graph.srcdoc)){
+        try{await prepareGraph()}
+        catch(error){
+            if(request===pageRequest){show(displayedPage);notice(error.message)}
+            return
+        }
+        if(request!==pageRequest)return
+    }
+    function render(){
+        if(request!==pageRequest)return;
+        displayedPage=i;
+        if(jobs){openLibrary();toggleTasks(true)}
+        $('mailarea').classList.remove('reading');
+        const demo=i!==0&&i!==3;
+        if(i!==0){endFocus();all('#stage video,#stage audio').forEach(x=>x.pause())}
+        fit();
+        app.classList.toggle('inDemo',demo);
+        $('desk').hidden=i!==0;
+        $('mailarea').hidden=i!==3;
+        if(i===3&&feed.items.length)drawFeed();
+        $('activity').hidden=$('fileSep').hidden=i!==0;
+        keyHints();
+        graph.style.display=i===1?'block':'none';
+        $('scenePage').hidden=i!==2&&i!==4;
+        if(i===2||i===4)sceneTools.open(i===4);
+        if(!demo&&prefs&&Date.now()-feed.time>120000)sync();
+    }
+    if(fade&&ready&&displayedPage!==i)return crossfadePage(render);
+    render()
 }
-for(const button of all('header nav button'))action(button.id,()=>show(Number(button.id.slice(1))));
+for(const button of all('header nav button'))action(button.id,()=>show(Number(button.id.slice(1)),true));
 function fit(){
     const w=innerWidth||1440,h=innerHeight||900,ratio=(draft?.zoom||prefs?.zoom||100)/100;
     const z=(page===0||page===3)&&w<980?Math.min(ratio,w/355,h/400):Math.min(ratio*Math.min(1,w/1180),w/980,h/498);
@@ -979,7 +1051,13 @@ function fit(){
     if($('scaleHint'))$('scaleHint').textContent=z+.001<ratio*Math.min(1,w/1180)?'已按当前窗口大小限制缩放':'相对于窗口自适应大小';
 }
 async function boot(){
-    fit();let r=await rpc('init');testMode=r.test;snapshot(r.snapshot);restoreProportions(prefs.ratios);applyLook(prefs);drawJobs();drawFeed();show(!r.samples&&prefs.startInbox?3:0);
+    fit();let r=await rpc('init');testMode=r.test;snapshot(r.snapshot);
+    if(r.trial){
+        app.dataset.trial='true';
+        $('local').lastChild.textContent='交互试用版';
+    }
+    restoreProportions(prefs.ratios);applyLook(prefs);drawJobs();drawFeed();show(!r.samples&&prefs.startInbox?3:0);
+    for(const ext of r.openExtensions)openExtensions.add(ext);
     renderUpdate(r.update);
     await visit(r.samples||prefs.last,false);paint();ready=true;keyHints();
     if(!testMode&&!r.samples)await rpc('updateReady');

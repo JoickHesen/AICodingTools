@@ -13,6 +13,7 @@ internal sealed class Preferences {
     public Dictionary<string,ThreadFlags> Threads {get;set;}=new();
     public Dictionary<string,string> Notes { get; set; } = new();
     public Dictionary<string,string> Shortcuts {get;set;} = new();
+    public Dictionary<string,string> FileIcons {get;set;} = new();
     public Dictionary<string,FolderTask> FolderTasks {get;set;} = new();
     public Dictionary<string,double> Ratios { get; set; } = new();
     public int Schema { get; set; } = 1;
@@ -29,7 +30,9 @@ internal sealed class Preferences {
     public string Accent { get; set; } = "violet";
     public int Zoom { get; set; } = 100;
     public bool CompactRows { get; set; }
+    public bool ReduceMotion { get; set; }
     public bool StartInbox { get; set; } = true;
+    public bool PreviewOnDoubleClick { get; set; }
     public bool CheckUpdates { get; set; }
     public bool InstallUpdates { get; set; }
 }
@@ -324,13 +327,19 @@ internal sealed partial class Workspace {
         Commit(p=>{
             if(input.TryGetProperty("shortcuts",out var keys))
                 p.Shortcuts=keys.Deserialize<Dictionary<string,string>>()??new();
+            if(input.TryGetProperty("fileIcons",out var icons))
+                p.FileIcons=icons.Deserialize<Dictionary<string,string>>()??new();
             p.Bot=bot;
             p.Sync=input.B("sync");
             p.Theme=theme;
             p.Accent=accent;
             p.Zoom=zoom;
             p.CompactRows=input.B("compactRows");
+            if(input.TryGetProperty("reduceMotion",out var motion) && motion.ValueKind is JsonValueKind.True or JsonValueKind.False)
+                p.ReduceMotion=motion.GetBoolean();
             p.StartInbox=input.B("startInbox");
+            if(input.TryGetProperty("previewOnDoubleClick",out var preview) && preview.ValueKind is JsonValueKind.True or JsonValueKind.False)
+                p.PreviewOnDoubleClick=preview.GetBoolean();
             p.CheckUpdates=input.B("checkUpdates");
             p.InstallUpdates=p.CheckUpdates && input.B("installUpdates");
         });

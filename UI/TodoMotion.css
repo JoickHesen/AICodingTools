@@ -1,0 +1,16 @@
+#joblist .todoCheck{position:relative;display:grid;place-items:center;flex:none;width:23px;height:23px}
+#joblist .todoCheck input{appearance:none;width:19px;height:19px;border-radius:50%;border:1.5px solid var(--dim);background:transparent}
+#joblist .todoCheck input:hover{border-color:var(--p);background:var(--tint)}
+#joblist .todoCheck input:focus-visible{outline:2px solid var(--p);outline-offset:2px}
+#joblist .todoCheck input:checked{background:var(--p);border-color:var(--p)}
+#joblist .todoCheck input[aria-disabled=true]{cursor:progress}
+#joblist .todoCheck svg{position:absolute;width:13px;height:13px;pointer-events:none;fill:none;stroke:var(--onP);stroke-width:2.3;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:20;stroke-dashoffset:20;opacity:0}
+#joblist .todoCheck input:checked+svg{stroke-dashoffset:0;opacity:1}
+#joblist .job.done button{text-decoration:none}
+#joblist .job.done [data-edit] b{text-decoration:line-through}
+html:not(.reduceMotion) #joblist .todoCheck input{transition:background-color 130ms,border-color 130ms}
+html:not(.reduceMotion) #joblist .todoCheck svg{transition:stroke-dashoffset 160ms ease-out,opacity 80ms}
+@media(forced-colors:active){
+    #joblist .todoCheck input{appearance:auto}
+    #joblist .todoCheck svg{display:none}
+}

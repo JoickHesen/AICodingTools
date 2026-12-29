@@ -45,12 +45,15 @@ function workMenu(paths){
 }
 function openWorkMenu(button,items){
     const el=$('workMenu')
+    // Finish the parent entrance before measuring the shared edge of the two menus.
+    $('menu').getAnimations().forEach(a=>a.cancel())
     el.innerHTML=items.map(([label,icon],i)=>'<button class="item" data-subaction="'+i+'">'+ic(icon)+safe(label)+'</button>').join('')
     const z=Number(app.style.zoom)||1,r=button.getBoundingClientRect(),m=$('menu').getBoundingClientRect()
     el.style.display='block'
     const left=m.right/z+el.offsetWidth<app.clientWidth?m.right/z-2:m.left/z-el.offsetWidth+2
     el.style.left=Math.max(2,left)+'px'
     el.style.top=clamp(r.top/z,4,app.clientHeight-el.offsetHeight-6)+'px'
+    revealMenu(el,left<m.left/z?m.left/z:m.right/z,(r.top+r.height/2)/z)
     wire('subaction',i=>{hideMenu();items[i][2]()})
 }
 function workScope(paths){
@@ -174,7 +177,7 @@ function taskDetail(id){
     action('childNew',()=>todoDlg({taskId:id,paths:[...t.paths]}))
     action('assignJobs',()=>assignChild(t))
     if(n)action('sourceThread',()=>{
-        closeModal();selectedMail=n.id;projectFilter='';box=channel=0;$('mailQuery').value='';show(3);drawFeed()
+        closeModal();selectedMail=n.id;projectFilter='';box=channel=0;$('mailQuery').value='';show(3,true);drawFeed()
     })
 }
 function assignChild(t){

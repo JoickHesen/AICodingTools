@@ -32,12 +32,14 @@ function folderView(){
 }
 function returnFolder(){
     if(!active)return
+    const frame=previewFrame()
     const prev=active,scroll=views.get(current)?.scroll||0
     folderView();renderFiles()
     sel=display.find(f=>f.path===prev)||null
     resetSelection();if(sel){picked.add(sel.path);anchor=sel.path}
     markSelection();$('filebox').scrollTop=scroll;$('filebox').focus()
     document.querySelector('#filebox .chosen')?.scrollIntoView({block:'nearest'})
+    if(frame)flyPreview(previewOrigin(prev),frame,true)
 }
 action('toFolder',returnFolder)
 action('parentDir',()=>$('up').click())
@@ -94,10 +96,11 @@ async function measure(path){
 }
 // Keep the copy button outside the clipped, animated text.
 let pathMotion
-const pathObserver=new ResizeObserver(()=>{
+function refreshPathMotion(){
     const viewport=$('dirPath'),text=$('dirPathText')
     pathMotion?.cancel()
-    if(!viewport?.clientWidth||!text)return
+    pathMotion=null
+    if(!motionOK()||!viewport?.clientWidth||!text)return
     const distance=text.offsetWidth-viewport.clientWidth
     if(distance<=0)return
     const duration=2400+distance*32
@@ -108,7 +111,9 @@ const pathObserver=new ResizeObserver(()=>{
         {transform:'translateX(-'+distance+'px)',offset:1}
     ],{duration,iterations:Infinity,direction:'alternate',easing:'linear'})
     if(viewport.matches(':hover'))pathMotion.pause()
-})
+}
+const pathObserver=new ResizeObserver(refreshPathMotion)
+window.addEventListener('motionchange',refreshPathMotion)
 function bindPath(path){
     pathObserver.disconnect()
     pathMotion?.cancel()
@@ -182,7 +187,7 @@ function pruneSelection(visible,keepAnchor=''){
     if(anchor!==keepAnchor&&!visible.has(anchor))anchor=''
 }
 function treeSelected(path){
-    return treePicking?picked.has(path):path===active&&!selectedFolder
+    return treePicking||picked.size?picked.has(path):path===active&&!selectedFolder
 }
 function markSelection(){
     all('#dirs [data-dir]').forEach(b=>b.classList.toggle('chosenFolder',picked.has(b.title)&&b.title!==current))
@@ -213,7 +218,7 @@ function chooseTreeFile(e,f){
     clearFolderSelection()
     if(!treePicking){
         pruneSelection(treeFiles)
-        // A plain click previews the file without populating the list selection.
+        // Keep the current preview as the starting point for Ctrl/Shift selection.
         if(!picked.size&&anchor&&anchor===active)picked.add(anchor)
         treePicking=true
     }
@@ -233,10 +238,25 @@ function chooseFile(e,f){
     sel=picked.has(f.path)?f:selection().at(-1)||null
     markSelection();folderInfo()
 }
-function enterFile(f){
+async function enterFile(f){
     if(!f||f.link)return notice('请选择普通文件或目录')
     if(f.isDir)return selectFolder(f.path)
+    // Tree selection may refer to a different folder or to a filtered-out file.
+    // Keep the tree intact until preview is requested so it can receive a double click.
+    if(!display.some(item=>item.path===f.path)){
+        const parent=fileParent(f.path)
+        const pending=visit(parent,true,true)
+        anchor=f.path;picked.add(f.path)
+        await pending
+        if(current!==parent||treePicking||anchor!==f.path)return
+        if(!rows.some(item=>item.path===f.path&&!item.link))return notice('文件已不可用')
+    }
     preview(f.path)
+}
+function quickPreview(items){
+    if(active&&(items.length!==1||items[0].path===active))return returnFolder()
+    if(items.length!==1||items[0].isDir)return notice('请选中一个文件进行预览')
+    return enterFile(items[0])
 }
 function bindEntry(b,f){
     for(const text of [f.kind,fmtDate(f.updated),f.isDir?'—':bytes(f.size)]){
@@ -245,10 +265,9 @@ function bindEntry(b,f){
     b.onclick=e=>{
         if(e.target.closest('button,input'))return
         $('filebox').focus({preventScroll:true})
-        if(!active||e.ctrlKey||e.shiftKey)chooseFile(e,f)
-        else enterFile(f)
+        chooseFile(e,f)
     }
-    b.ondblclick=e=>{if(!active&&!e.target.closest('button,input')&&!e.ctrlKey&&!e.shiftKey)enterFile(f)}
+    b.ondblclick=e=>{if(!e.target.closest('button,input'))activateEntry(e,f)}
     b.oncontextmenu=e=>{
         if(!picked.has(f.path))chooseFile({},f)
         menuFor(e,f)
@@ -337,7 +356,7 @@ function mountFolderDraft(inTree,restoreFocus){
 }
 function clearFolderError(draft){
     if(draft.error&&$('toast').textContent===draft.error){
-        clearTimeout(timer);$('toast').style.opacity=0
+        dismissNotice()
     }
     draft.error=''
 }
@@ -651,7 +670,7 @@ function refreshLater(path){
     clearTimeout(refreshTimer)
     refreshTimer=setTimeout(async()=>{
         if(current!==path)return
-        if(busy||mutating||rubber||$('newName')||$('renameInput')||$('pop').style.display==='flex'||draggedFiles)return refreshLater(path)
+        if(loadingFolder||busy||mutating||rubber||$('newName')||$('renameInput')||$('pop').style.display==='flex'||draggedFiles)return refreshLater(path)
         sizes.clear()
         const top=listBox.scrollTop
         await query(true,null,false)

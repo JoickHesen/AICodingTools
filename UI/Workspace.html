@@ -236,10 +236,6 @@ input[type=checkbox]{accent-color:var(--p);cursor:pointer}
 #accents{display:flex;gap:13px;align-items:center}
 #accents button{width:25px;height:25px;padding:0;border-radius:50%;background:var(--sw);color:var(--onP);border:2px solid var(--rail)}
 #accents .on{outline:2px solid var(--sw)}
-#app .config input[type=checkbox]{appearance:none;width:35px;height:20px;background:var(--line);border-radius:15px;flex:none;margin:0}
-#app .config input[type=checkbox]:checked{background:var(--p)}
-.config input[type=checkbox]::before{content:'';display:block;border-radius:50%;background:var(--rail);width:14px;height:14px;margin:3px;transition:transform .15s}
-.config input[type=checkbox]:checked::before{transform:translateX(15px)}
 #dirs .item.on,.letter.active .subject{color:color-mix(in srgb,var(--p) 78%,var(--white))}
 #app .letter .snippet{overflow-wrap:anywhere}
 #app .config .option>div{min-width:0}
@@ -288,7 +284,17 @@ input[type=checkbox]{accent-color:var(--p);cursor:pointer}
 #reader summary{cursor:pointer;color:var(--sub);font-size:13px;padding:10px 0}
 .letter .row b{min-width:0}
 .letter .row small,.letter .chip{flex:none}
-</style></head><body><div id="app"><header><div class="brand"><svg xmlns="http://www.w3.org/2000/svg" width="34" height="34" aria-hidden="true" viewBox="0 0 96 96">
+</style></head><body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <linearGradient id="fileSheen" x2="0" y2="1">
+    <stop stop-color="#fff" stop-opacity=".19"/><stop offset=".56" stop-color="#fff" stop-opacity="0"/>
+    <stop offset="1" stop-color="#111a3b" stop-opacity=".09"/>
+  </linearGradient>
+  <linearGradient id="folderFace" x2="0" y2="1">
+    <stop stop-color="#ffdc8a"/><stop offset="1" stop-color="#efb44f"/>
+  </linearGradient>
+</defs></svg>
+<div id="app"><header><div class="brand"><svg xmlns="http://www.w3.org/2000/svg" width="34" height="34" aria-hidden="true" viewBox="0 0 96 96">
 <defs>
 <linearGradient id="AL" x1="0" y1="0" x2=".24" y2="1"><stop stop-color="#3739B6"/><stop offset=".56" stop-color="#4269E7"/><stop offset="1" stop-color="#3985FA"/></linearGradient>
 <linearGradient id="AR" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#35E2BC"/><stop offset=".37" stop-color="#12BDB4"/><stop offset="1" stop-color="#037E99"/></linearGradient>
@@ -314,8 +320,6 @@ input[type=checkbox]{accent-color:var(--p);cursor:pointer}
 <div id="pins" hidden></div>
 <div id="browserFiles">
 <div id="dirs"></div>
-<button id="addDirectory" data-icon="plus" title="从本机选择一个或多个文件夹，也可以从资源管理器拖到这里">添加文件夹</button>
-
 <div hidden><span id="folder"></span><span id="loc"></span></div>
 </div>
 </aside>
@@ -331,7 +335,7 @@ input[type=checkbox]{accent-color:var(--p);cursor:pointer}
 <div id="explorer" hidden>
 <div class="row" id="explorerHead"><button class="i" id="parentDir" data-icon="up" title="上一级"></button><div class="grow" id="address" role="navigation" aria-label="当前路径" title="点击输入路径"></div><button id="viewGrid" class="i" data-icon="grid" title="切换缩略图与列表"></button></div>
 </div>
-<div id="stage"></div>
+<div id="stage" tabindex="-1" aria-label="文件预览"></div>
 <div class="row" id="controls">
 <button class="i" id="prevFile" title="上一个文件" data-icon="prev"></button><button class="i" id="less" data-icon="minus" title="缩小"></button><button id="scale" title="恢复适应窗口">100%</button><button class="i" id="moreZoom" data-icon="plus" title="放大"></button><span class="vl"></span>
 <button id="compare" data-icon="compare">对比</button><button id="focusView" data-icon="expand">全屏</button><button class="i" id="nextFile" title="下一个文件" data-icon="next"></button>

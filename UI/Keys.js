@@ -7,7 +7,7 @@ const keyGroups={
         ['findAlt','搜索（备用）','F3',focusSearch],
         ['refresh','刷新目录或消息','F5',()=>page===3?sync(true):page===0&&$('refresh').click()],
         ['escape','退出当前操作','Escape',escapeAction],
-        ...[0,3,1,2,4].map((p,i)=>['page'+p,['工作台','AI 协同','关系图谱','场景工具箱','性能分析'][i],'Ctrl+'+(i+1),()=>show(p)])
+        ...[0,3,1,2,4].map((p,i)=>['page'+p,['工作台','AI 协同','关系图谱','场景工具箱','性能分析'][i],'Ctrl+'+(i+1),()=>show(p,true)])
     ],
     '文件管理':[
         ['rename','重命名','F2',items=>items.length>1?batchRename(items):renameInline(items[0])],
@@ -26,10 +26,10 @@ const keyGroups={
         ['newFolder','新建文件夹','Ctrl+Shift+N',()=>inlineCreate()],
         ['newNote','新建速记','Ctrl+N',()=>inlineCreate('.md')],
         ['address','跳转到路径','Ctrl+L',addressBar],
-        ['enter','进入目录或预览','Enter',items=>items.length===1&&enterFile(items[0])],
-        ['space','快速预览 / 返回目录','Space',items=>active?returnFolder():enterFile(items[0])],
+        ['enter','打开文件或进入目录','Enter',items=>items.length===1&&openEntry(items[0])],
+        ['space','快速预览 / 返回目录','Space',quickPreview],
         ['up','上一级','Alt+ArrowUp',()=>$('up').click()],
-        ['back','后退','Alt+ArrowLeft',goBack],
+        ['back','后退','Alt+ArrowLeft',()=>$('back').click()],
         ['forward','前进','Alt+ArrowRight',()=>$('forward').click()],
         ['tree','工作目录','Ctrl+B',()=>$('libraryToggle').click()],
         ['toggleCurrent','展开 / 折叠当前目录','Alt+ArrowDown',()=>changeTree(breadParts(current).every(p=>opened.has(p))?'collapse':'expand',current)],
@@ -97,8 +97,7 @@ window.addEventListener('message',e=>{
 // Keep paths in title attributes on tree, file and breadcrumb entries intact.
 const toolbarHints={
     libraryToggle:['tree',()=>$('library').hidden?'展开工作目录':'收起工作目录'],
-    addRoot:['addRoot','添加工作目录','可同时选择多个本机文件夹'],
-    addDirectory:['addRoot','添加文件夹到工作目录','可拖入文件夹，右键可粘贴路径'],
+    addRoot:['addRoot','添加工作目录','可多选或拖入文件夹，右键可粘贴路径'],
     back:[()=>active?'':'back','后退到上个目录'],
     forward:['forward','前进到下个目录'],
     up:['up','上一级目录'],parentDir:['up','上一级目录'],
@@ -187,7 +186,7 @@ function keyOf(e){
 }
 function setupKeys(){
     draft.shortcuts={...prefs.shortcuts}
-    html('keysPanel','<div class="bt keyTop"><input class="inp" placeholder="搜索功能或快捷键" id="keySearch"><button class="soft" id="resetKeys">恢复全部默认</button></div><p class="small" id="keyTip">点击按键后输入新组合，Esc 取消录制。保存设置后生效。</p><div id="keyRows"></div><p class="small">固定操作 · 输入框 Enter 确认，Esc 取消。Ctrl / Shift + 单击多选，工作台内拖动移动文件，Ctrl + 拖动复制文件，鼠标侧键前进后退，图片 Ctrl + 滚轮缩放、中键平移。输入时保留系统编辑键。日期选择器使用方向键切换日期、PageUp / PageDown 翻月。</p>')
+    html('keysPanel','<div class="bt keyTop"><input class="inp" placeholder="搜索功能或快捷键" id="keySearch"><button class="soft" id="resetKeys">恢复全部默认</button></div><p class="small" id="keyTip">点击按键后输入新组合，Esc 取消录制。保存设置后生效。</p><div id="keyRows"></div><p class="small">固定操作 · 输入框 Enter 确认，Esc 取消。单击选中文件，双击方式可在通用设置中选择。Ctrl / Shift + 单击多选，工作台内拖动移动文件，Ctrl + 拖动复制文件，鼠标侧键前进后退，图片 Ctrl + 滚轮缩放、中键平移。输入时保留系统编辑键。日期选择器使用方向键切换日期、PageUp / PageDown 翻月。</p>')
     function assign(c,key){
         const other=keyCommands.find(k=>k!==c&&key&&binding(k,draft.shortcuts)===key&&
             sharesKeyScope(c.group,k.group))
@@ -253,7 +252,8 @@ function escapeAction(){
     if(desk.classList.contains('focused'))return endFocus()
     filterPopup(false);hideDrawer();$('mailarea').classList.remove('reading')
     if(page===1)return graphCommand('escape')
-    if(page===0&&treePicking){
+    const otherSelection=picked.size>1||picked.size===1&&!picked.has(active)
+    if(page===0&&(active?otherSelection:treePicking)){
         resetSelection();sel=display.find(f=>f.path===active)||null;anchor=active
         document.activeElement?.blur();markSelection();folderInfo();return
     }
@@ -281,13 +281,13 @@ document.addEventListener('keydown',e=>{
     if(c.id==='copy'&&!getSelection().isCollapsed)return
     if(field&&key!=='Escape'&&!e.ctrlKey&&!e.altKey&&!/^F\d+$/.test(key))return
     if(field&&c.id==='save'&&!e.target.closest('.markdown'))return
-    if(e.target.closest('button')&&['Space','Enter'].includes(key))return
+    if(e.target.closest('button:not([data-leaf])')&&['Space','Enter'].includes(key))return
     if(c.group==='文件管理'&&['delete','permanentDelete','rename','cut','copy','enter','space'].includes(c.id)&&e.target.closest('button:not([data-dir],[data-leaf])'))return
     e.preventDefault()
     if(e.repeat&&!['next','prev','prevRow','nextRow','larger','smaller','mailPrev','mailNext'].includes(c.id))return
     const tree=e.target.closest('[data-dir],[data-leaf]')
     let items=selection()
-    if(tree&&!treePicking)items=[{...folderEntry(tree.title),isDir:tree.hasAttribute('data-dir')}]
+    if(tree&&!treePicking)items=[treeFiles.get(tree.title)||folderEntry(tree.title)]
     else if(selectedFolder===current&&current&&e.target===document.body)items=[folderEntry(current)]
     else if(!treePicking&&!items.length&&sel&&display.includes(sel))items=[sel]
     hideMenu();c.run(items,e)

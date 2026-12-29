@@ -1,0 +1,109 @@
+/* Blend only the page. Don't scale the old image when the status bar changes. */
+:root.pageFading{view-transition-name:none}
+.pageFading #app>:is(#desk,#mailarea,#graphFrame,#scenePage){view-transition-name:workspace-page}
+.pageFading::view-transition{pointer-events:none}
+.pageFading::view-transition-group(workspace-page){animation:none}
+.pageFading::view-transition-image-pair(workspace-page){isolation:isolate}
+.pageFading::view-transition-old(workspace-page),
+.pageFading::view-transition-new(workspace-page){
+    animation:pageBlend 240ms cubic-bezier(.35,0,.25,1) both;
+    mix-blend-mode:plus-lighter;object-position:top left
+}
+.pageFading::view-transition-old(workspace-page){animation-name:pageExit}
+@keyframes pageBlend{from{opacity:0}to{opacity:1}}
+@keyframes pageExit{from{opacity:1}to{opacity:0}}
+
+/* Use scale rather than transform to preserve existing rotation and placement. */
+#app button{
+    transition:background-color 100ms ease-out,color 100ms ease-out,
+        border-color 100ms ease-out,scale 120ms cubic-bezier(.2,.75,.25,1)
+}
+#app button:enabled:active:not(.item,.letter,.job button,[data-msg],[data-file],.glassTrack button,#desk button[data-icon],#settings){
+    scale:.97;transition-duration:80ms
+}
+#app .item:enabled:active{background-color:var(--tint)}
+
+/* Keep the grid cells, text and hit targets stationary. Only the artwork lifts.
+   The image and its slot scale together, including wide and tall thumbnails. */
+#app #desk #filebox.tiles .file[data-file]>.row{overflow:visible}
+#app #desk #filebox.tiles .file[data-file]:hover:not(.chosen,.dropTarget,.dropBlocked,.fileLifted){
+    background:color-mix(in srgb,var(--p) 9%,var(--rail));
+    box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--p) 33%,var(--border)),
+        0 2px 5px color-mix(in srgb,var(--shadow) 28%,transparent)
+}
+#app #filebox.tiles .file[data-file].chosen{
+    background:color-mix(in srgb,var(--p) 18%,var(--rail));
+    box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--p) 82%,var(--border))
+}
+#app #filebox.tiles .file[data-file]:hover{
+    transition:background-color 120ms ease-out,box-shadow 130ms ease-out
+}
+#app #desk #filebox.tiles .file[data-file]:active:not(.fileLifted,.dropTarget,.dropBlocked){
+    background:color-mix(in srgb,var(--p) 25%,var(--rail));transition-duration:60ms
+}
+#app #filebox.tiles .file[data-file]>.i{
+    transition:opacity 130ms ease-out,background-color 120ms,color 120ms,scale 150ms
+}
+html:not(.reduceMotion) #app #filebox.tiles .file[data-file]>.row>:is(.badge,.thumbSlot){
+    transition:transform 220ms cubic-bezier(.2,.86,.26,1.24)
+}
+html:not(.reduceMotion) #app #filebox.tiles .file[data-file]:hover:not(.fileLifted,.dropTarget,.dropBlocked,:focus-within)>.row>.badge{
+    transform:translateY(-3px) scale(1.10)
+}
+html:not(.reduceMotion) #app #filebox.tiles .file[data-file]:hover:not(.fileLifted,.dropTarget,.dropBlocked,:focus-within)>.row>.thumbSlot{
+    transform:translateY(-2px) scale(1.05)
+}
+html:not(.reduceMotion) #app #desk #filebox.tiles .file[data-file]:active:not(.fileLifted,.dropTarget,.dropBlocked,:focus-within)>.row>:is(.badge,.thumbSlot){
+    transform:translateY(1px) scale(.94);transition-duration:70ms;transition-timing-function:ease-out
+}
+
+/* A static mark scales to large range selections without per-row animations.
+   Leave the upper right for the menu and the existing orange dot in place. */
+#app #filebox.tiles .file[data-file].chosen.hasWork{--checkTop:24px}
+#app #filebox.tiles .file[data-file].chosen::before,
+#app #filebox.tiles .file[data-file].chosen::after{
+    content:"";position:absolute;z-index:1;pointer-events:none;box-sizing:border-box
+}
+#app #filebox.tiles .file[data-file].chosen::before{
+    left:6px;top:var(--checkTop,6px);width:17px;height:17px;border-radius:50%;
+    background:var(--p);box-shadow:0 0 0 1.5px var(--rail)
+}
+#app #filebox.tiles .file[data-file].chosen::after{
+    left:12px;top:calc(var(--checkTop,6px) + 3px);width:6px;height:10px;
+    border:solid var(--onP);border-width:0 2px 2px 0;transform:rotate(45deg)
+}
+
+/* Use the same leading edge in the tree and detailed list. */
+#app #filebox:not(.tiles) .file[data-file].chosen,
+#app #dirs .item:is(.selected,.chosenFolder,.on){
+    background:color-mix(in srgb,var(--p) 20%,var(--rail));color:var(--white);
+    box-shadow:inset 4px 0 var(--p),inset 0 0 0 1px color-mix(in srgb,var(--p) 35%,transparent)
+}
+#app #dirs .item.on{color:color-mix(in srgb,var(--p) 77%,var(--white))}
+#app #filebox:not(.tiles) .file[data-file].chosen .fileMeta{color:var(--sub)}
+#app #filebox:not(.tiles) .file[data-file]:hover{transition:background-color 100ms ease-out}
+
+/* Tool buttons stay in their original slots as their icons respond. */
+#app :is(#desk button[data-icon],#settings):enabled:hover:not(.primary,.fav){background-color:var(--tint);color:var(--p)}
+#app :is(#desk button[data-icon],#settings):enabled:active:not(.primary){background-color:color-mix(in srgb,var(--p) 24%,var(--rail))}
+html:not(.reduceMotion) #app :is(#desk button[data-icon],#settings)>.ico{
+    transition:scale 200ms cubic-bezier(.2,.86,.26,1.3)
+}
+html:not(.reduceMotion) #app :is(#desk button[data-icon],#settings):enabled:hover>.ico{scale:1.13}
+html:not(.reduceMotion) #app :is(#desk button[data-icon],#settings):enabled:active>.ico{
+    scale:.86;transition-duration:65ms
+}
+#app #toast{max-width:min(680px,85%);max-height:30%;overflow:hidden}
+#app #toast:has(button):not([inert]){
+    pointer-events:auto;display:flex;align-items:center;gap:16px;padding:7px 10px 7px 17px
+}
+#app #toast button{flex:none;color:var(--p);font-weight:600;background:var(--tint);padding:5px 10px}
+#app #toast button:hover{box-shadow:inset 0 0 0 1px var(--p)}
+#app .menu{max-height:calc(100% - 12px);overflow-y:auto;box-shadow:0 4px 16px var(--shadow)}
+#app .menu .item:hover{background:var(--tint)}
+#app .menu .item:hover>.ico{color:var(--p)}
+html.reduceMotion #app *,html.reduceMotion #app *::before,html.reduceMotion #app *::after{
+    transition:none!important;animation:none!important;scroll-behavior:auto!important
+}
+html.reduceMotion #app button:active{scale:none!important}
+html.reduceMotion #app #dirPathText{max-width:100%;overflow:hidden;text-overflow:ellipsis}

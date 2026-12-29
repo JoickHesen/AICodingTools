@@ -1,0 +1,125 @@
+/* Glass belongs to control surfaces. Reading and editing panes stay opaque. */
+#app{
+    --lens-ink:color-mix(in srgb,var(--p) 70%,var(--white));
+    --rim:#ffffff48;--shine:#fff8;--gleam:#ffffff1c;
+    --glass-bed:color-mix(in srgb,var(--p) 8%,var(--field));
+    --glass-edge:color-mix(in srgb,var(--p) 28%,var(--border));
+    --lens-fill:color-mix(in srgb,var(--p) 23%,var(--rail));--menu-density:78%;
+    --glass-shadow:0 2px 5px #02061745,0 1px 2px #02061730;
+    --glass-specular:inset 0 1px 1px var(--rim),inset 0 -1px 1px #fff2,inset 0 -3px 7px #0001;
+}
+#app[data-tone=light]{
+    --rim:#fffffff0;--shine:white;--gleam:#ffffffc9;
+    --glass-bed:color-mix(in srgb,var(--p) 7%,var(--field));
+    --glass-edge:color-mix(in srgb,var(--p) 20%,var(--border));
+    --lens-fill:color-mix(in srgb,var(--p) 22%,var(--rail));--menu-density:61%;
+    --glass-shadow:0 2px 5px #22295721,0 1px 2px #202a5c17;
+    --glass-specular:inset 0 1.5px 1px var(--rim),inset 0 -1px 1px #fff9,inset 0 -3px 7px #3227890d;
+}
+#app .glassTrack{
+    position:relative;isolation:isolate;
+    --glass-light:radial-gradient(115px 68px at var(--light-x,36%) var(--light-y,5%),var(--gleam),transparent 92%);
+}
+#app :is(header nav,#places).glassTrack{
+    background:var(--glass-light),linear-gradient(115deg,var(--glass-bed),var(--soft) 65%,var(--glass-bed));
+    border-radius:99px;box-shadow:inset 0 1px 3px #111c4214,inset 0 0 0 1px var(--border),0 1px 0 var(--rim)
+}
+#app header nav.glassTrack{
+    height:44px;gap:1px;padding:4px;overflow-y:hidden
+}
+#app header nav.glassTrack>button{height:100%;padding-inline:12px}
+#app.narrow header nav.glassTrack>button{padding-inline:6px}
+#app.slim header nav.glassTrack{height:38px;padding:3px}
+#app.slim header nav.glassTrack>button{padding-inline:3px}
+#app header nav.glassTrack .on::after{content:none}
+#app header nav.glassTrack .chip{background:color-mix(in srgb,var(--rail) 74%,transparent);border-radius:99px}
+#app header nav.glassTrack .on .chip{color:var(--lens-ink)}
+#app #places.glassTrack{padding:3px;touch-action:pan-y}
+#app .glassTrack>button{
+    position:relative;z-index:1;
+    border-radius:99px;background:none;box-shadow:none;
+}
+#app .glassTrack>button>.ico,#app :is(#libraryToggle,#viewGrid,#infoToggle,#tiles,#pinFolder,#inspect,#settings,#taskToggle)>.ico{
+    transform-origin:center;transform-box:fill-box
+}
+#app .glassTrack>button.on{font-weight:600;color:var(--lens-ink);background:none;box-shadow:none}
+#app .glassTrack>button:hover{color:var(--white)}
+#app .glassTrack>button:active{background:color-mix(in srgb,var(--p) 11%,transparent)}
+#app .glassTrack>button:enabled:focus-visible{outline-offset:-2px}
+#app :is(#places,.configNav).glassTrack>button:not(.on):hover{background-color:color-mix(in srgb,var(--p) 8%,transparent)}
+/* The primary text still marks the real page when the lens previews another tab. */
+#app header nav.glassTrack>button.on{color:var(--lens-ink)}
+#app .glassLens{
+    display:block;position:absolute;pointer-events:none;border-radius:99px;
+    transform-origin:center;
+    background:linear-gradient(168deg,var(--gleam) 0%,transparent 55%,#ffffff0e 78%,var(--gleam)),
+        color-mix(in srgb,var(--lens-fill) 86%,transparent);
+    box-shadow:var(--glass-shadow),var(--glass-specular),inset 0 0 0 1px var(--glass-edge)
+}
+#app .glassLens::before,#app .glassTrack:not(.configNav)::before{
+    content:'';position:absolute;inset:0;border-radius:inherit;padding:1.5px;pointer-events:none;
+    mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
+    mask-composite:exclude
+}
+#app .glassLens::before{
+    background:linear-gradient(128deg,var(--shine),transparent 27%,#fff3 48%,transparent 67%,var(--shine))
+}
+#app .glassLens::after{
+    content:'';position:absolute;inset:0;border-radius:inherit;opacity:0;transition:opacity .18s;
+    background:radial-gradient(35px 12px at var(--lens-x,50%) 0,var(--shine),transparent),
+        radial-gradient(49px 16px at calc(100% - var(--lens-x,50%)) 110%,var(--gleam),transparent)
+}
+html:not(.reduceMotion) #app .glassTrack:hover .glassLens::after{opacity:1}
+#app .glassTrack:not(.configNav)::before{
+    background:radial-gradient(110px circle at var(--light-x,36%) var(--light-y,5%),var(--shine),transparent 100%);
+    opacity:0;transition:opacity .18s ease
+}
+#app .glassTrack:not(.configNav):hover::before{opacity:1}
+#app #settings,#app #addFiles{
+    --glass-light:radial-gradient(42px 26px at var(--light-x,30%) var(--light-y,5%),#ffffff42,transparent);
+    background-image:var(--glass-light),linear-gradient(165deg,#ffffff1a,transparent 55%,#fff1);
+    box-shadow:inset 0 1px 1px #fff7,inset 0 -2px 3px #12163b12,0 1px 3px #21305820;
+    border-radius:99px
+}
+#app #settings{
+    background-color:var(--rail);
+    box-shadow:var(--glass-shadow),var(--glass-specular),inset 0 0 0 1px var(--border)
+}
+#app #addFiles:hover{background-color:var(--pHover)}
+/* Matched contours allow a single icon to change from four tiles to two rows. */
+#app :is(#viewGrid,#tiles) .ico path{
+    d:path('M3 5h3v3H3z M10 5h11v3h-11z M3 16h3v3H3z M10 16h11v3h-11z');
+    transition:d .32s cubic-bezier(.2,.84,.28,1.22)
+}
+#app :is(#viewGrid,#tiles).on .ico path{d:path('M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z')}
+#app :is(#menu,#workMenu,#actionTip,#toast,#filterPopup){
+    --glass-light:radial-gradient(135px 105px at var(--light-x,20%) var(--light-y,0%),var(--gleam),transparent);
+    background:var(--glass-light),linear-gradient(142deg,transparent 24%,color-mix(in srgb,var(--p) 6%,transparent)),var(--rail);
+    border:1px solid var(--glass-edge);border-radius:15px;
+    box-shadow:var(--glass-specular),0 3px 8px var(--shadow),0 14px 32px var(--shadow)
+}
+#app :is(#menu,#workMenu) .item{border-radius:10px}
+#app :is(#menu,#workMenu) .item:hover{
+    background:color-mix(in srgb,var(--p) 16%,transparent);
+    box-shadow:inset 0 1px 1px var(--rim)
+}
+#app #toast{border-radius:23px}
+#app #actionTip{border-radius:12px}
+@supports (backdrop-filter:blur(1px)){
+    #app :is(#menu,#workMenu,#actionTip,#toast,#filterPopup){
+        background-color:color-mix(in srgb,var(--rail) 77%,transparent);
+        backdrop-filter:blur(20px) saturate(165%)
+    }
+    #app :is(#menu,#workMenu,#filterPopup){
+        background-color:color-mix(in srgb,var(--rail) var(--menu-density),transparent);
+        backdrop-filter:blur(13px) saturate(170%)
+    }
+    #app .glassLens{backdrop-filter:blur(8px) saturate(175%)}
+}
+@media (prefers-reduced-transparency:reduce),(forced-colors:active){
+    #app :is(#menu,#workMenu,#actionTip,#toast,#filterPopup,.glassLens){backdrop-filter:none;background:var(--rail)}
+    #app .glassTrack>button.on{outline:1px solid currentColor;outline-offset:-2px}
+}
+html.reduceMotion #app :is(.glassTrack,#menu,#workMenu,#filterPopup,#settings,#addFiles){
+    --light-x:32%!important;--light-y:0%!important
+}

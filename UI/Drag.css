@@ -1,0 +1,16 @@
+#app .fileLift,#app .dropHint{position:absolute;z-index:51;pointer-events:none}
+#app .fileLift{padding:8px 15px 17px 8px;max-width:255px;opacity:.9;transform-origin:10px 10px}
+#app .fileLift>div{display:flex;align-items:center;gap:9px;padding:7px 10px;max-width:230px;font-size:13px;color:var(--white);background:var(--rail);border:1px solid var(--line);border-radius:11px;box-shadow:0 5px 13px var(--shadow)}
+#app .fileLift .ico{height:29px;width:29px}
+#app .fileLift b{flex:none;min-width:21px;border-radius:15px;text-align:center;line-height:21px;padding-inline:6px;background:var(--p);color:var(--onP);font-size:12px}
+#app .fileLift>div:has(b){box-shadow:3px 3px var(--soft),4px 4px var(--line),7px 7px var(--rail),8px 8px var(--line),5px 10px 14px var(--shadow)}
+#app .fileLifted{opacity:.55}
+#app .dropHint{max-width:calc(100% - 12px);border-radius:9px;background:var(--rail);box-shadow:0 4px 12px var(--shadow);border:1px solid var(--line);padding:6px 11px;color:var(--white);font-size:12.5px}
+#app .dropHint.blocked{color:var(--danger);background:var(--dangerBg);border-color:var(--danger)}
+#app #desk .dropBlocked{outline:2px solid var(--danger);outline-offset:-2px;background:var(--dangerBg)!important}
+#app #desk #filebox.dropBlocked{background:inherit!important}
+#app #desk :is([data-dir],[data-file]).dropTarget .formatGlyph{scale:1.08}
+#app .replyBox.dropTarget{position:relative}
+#app .replyBox.dropTarget:after{content:'引用本机文件路径';position:absolute;pointer-events:none;inset:0;display:grid;place-items:center;font-weight:600;background:color-mix(in srgb,var(--rail) 93%,transparent);color:var(--p)}
+html:not(.reduceMotion) #app #desk :is([data-dir],[data-file]) .formatGlyph{transition:scale 130ms ease-out}
+html.reduceMotion #app #desk :is([data-dir],[data-file]).dropTarget .formatGlyph{scale:none}

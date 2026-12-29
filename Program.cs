@@ -13,8 +13,8 @@ internal static class Program {
     static int Main(string[] args){
         bool test=args.Length==1&&args[0]=="--self-check";
         ApplicationConfiguration.Initialize();
-        if(!test&&Updater.Redirect())return 0;
-        string suffix=test?".Verify":".User";
+        if(!test&&!TrialBuild&&Updater.Redirect())return 0;
+        string suffix=test?".Verify":TrialBuild?".Trial":".User";
         // Keep the original instance keys so both versions cannot write the same workspace.
         using var mutex=new Mutex(false,@"Local\ArcStudio.Desktop.1"+suffix,out bool first);
         using var activate=new EventWaitHandle(false,EventResetMode.AutoReset,@"Local\ArcStudio.Show.1"+suffix);
@@ -38,6 +38,12 @@ internal static class Program {
             return 1;
         }
     }
+    // A trial runs alongside the regular app and never opens its preferences or update store.
+#if NEXUS_TRIAL
+    internal static readonly bool TrialBuild=true;
+#else
+    internal static readonly bool TrialBuild=false;
+#endif
 }
 
 internal sealed partial class MainWindow:Form {
@@ -63,6 +69,10 @@ internal sealed partial class MainWindow:Form {
     internal MainWindow(bool isTest){
         test=isTest;
         data=test?PrepareTest():LocalData();
+        if(!test&&Program.TrialBuild){
+            data=Path.Combine(AppContext.BaseDirectory,"TrialData");
+            samples=Directory.CreateDirectory(Path.Combine(AppContext.BaseDirectory,"试用文件")).FullName;
+        }
         #if DEBUG
         if(!test && Environment.GetEnvironmentVariable("NEXUS_PREVIEW_SAMPLES") is string folder
             && Path.IsPathFullyQualified(folder) && !folder.StartsWith(@"\\") && Directory.Exists(folder)){
@@ -71,7 +81,7 @@ internal sealed partial class MainWindow:Form {
         }
 #endif
         ws=new Workspace(data,test?TestRoots:samples!=null?[samples]:null);
-        Text="Nexus Studio";
+        Text=Program.TrialBuild?"Nexus Studio · 交互试用版":"Nexus Studio";
         Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         BackColor=Color.FromArgb(17,20,29);
         StartPosition=FormStartPosition.CenterScreen;
@@ -157,11 +167,15 @@ internal sealed partial class MainWindow:Form {
                 loaded=true;
                 if(test)await Verify();
             };
+            string Bundle(string ext,params string[] files)=>string.Join("\n",files.Select(name=>Resource(name,ext)));
             view.NavigateToString(Resource("Workspace")
                 .Replace("/* SCENE_STYLE */",Resource("SceneTools","css"))
                 .Replace("/* SCENE_LOGIC */",Resource("SceneTools","js"))
-                .Replace("/* BOARD_STYLE */",Resource("Board","css")+"\n"+Resource("Inbox","css")+"\n"+Resource("Explorer","css")+"\n"+Resource("WorkLinks","css"))
-                .Replace("/* APP_LOGIC */",Resource("Workspace","js").Replace("/* INBOX */",Resource("Inbox","js")+"\n"+Resource("Collab","js")).Replace("/* BOARD */",Resource("Formats","js")+"\n"+Resource("Board","js")+"\n"+Resource("Explorer","js")+"\n"+Resource("Keys","js")+"\n"+Resource("WorkLinks","js"))));
+                .Replace("/* BOARD_STYLE */",Bundle("css","Board","Inbox","Explorer","WorkLinks","Drag","TodoMotion","Switches","Motion","Glass"))
+                .Replace("/* APP_LOGIC */",Resource("Workspace","js")
+                    .Replace("/* MOTION */",Bundle("js","Motion","Glass"))
+                    .Replace("/* INBOX */",Bundle("js","Inbox","Collab"))
+                    .Replace("/* BOARD */",Bundle("js","FileIcons","Formats","Board","Explorer","Keys","WorkLinks","Drag","TodoMotion"))));
         }catch(Exception ex){
             if(test)WriteResult("ERROR "+ex);
             else MessageBox.Show(this,ex.Message,"Nexus Studio 启动失败",MessageBoxButtons.OK,MessageBoxIcon.Error);
@@ -191,11 +205,13 @@ internal sealed partial class MainWindow:Form {
             UseShellExecute=false,Arguments=(select?"/select,":"")+"\""+p+"\""};
         Process.Start(start)?.Dispose();
     }
-    static bool CanOpenFile(string p)=>Path.GetExtension(p).ToLowerInvariant() switch{
-        ".png" or ".jpg" or ".jpeg" or ".gif" or ".bmp" or ".webp" or ".tif" or ".pdf" or ".txt" or ".md" or
-        ".docx" or ".xlsx" or ".pptx" or ".csv" or ".mp4" or ".mov" or ".avi" or ".mkv" or ".wmv" or ".wav" or ".mp3" or
-        ".cpp" or ".h" or ".cs" or ".json" or ".ini" => true, _=>false
+    // Share the same list with the file menu. Dispatch still validates the actual path.
+    static readonly HashSet<string> OpenExtensions = new(StringComparer.OrdinalIgnoreCase){
+        ".png",".jpg",".jpeg",".gif",".bmp",".webp",".tif",".pdf",".txt",".md",
+        ".docx",".xlsx",".pptx",".csv",".mp4",".mov",".avi",".mkv",".wmv",".wav",".mp3",
+        ".cpp",".h",".cs",".json",".ini"
     };
+    static bool CanOpenFile(string p)=>OpenExtensions.Contains(Path.GetExtension(p));
     async Task<object?> Dispatch(string cmd,JsonElement a,string[]? dropped=null){
         var path=a.S("path");
         if(test&&(cmd is "replyPick" or "reference" or "open" or "explorer" or "copyFile" or "copyPath" or "addRoot" or "import" or "send" or "history" or "chat" or "dataDir"))throw new InvalidOperationException("自测不操作外部应用");
@@ -205,7 +221,7 @@ internal sealed partial class MainWindow:Form {
                 DwmSetWindowAttribute(Handle,20,ref dark,sizeof(int));
                 return true;
             }
-            case "init":return new{snapshot=ws.Snapshot(),test,samples,update=updates.Info};
+            case "init":return new{snapshot=ws.Snapshot(),test,samples,trial=Program.TrialBuild&&!test,update=updates.Info,openExtensions=OpenExtensions};
             case "updateReady":
             case "checkUpdate":
             case "downloadUpdate":

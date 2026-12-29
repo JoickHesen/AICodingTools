@@ -65,6 +65,33 @@
 #app #desk .drawer{grid-area:auto}
 #library.drawer{left:0}
 #filesRail.drawer{right:0}
+/* A closing rail is inert and outside the grid. The toggle already belongs
+   to its final header and a second click can reverse the change immediately. */
+#app #desk>.railLeaving[hidden]{
+    display:flex!important;position:absolute;grid-area:auto;inset-block:0;
+    width:var(--leavingWidth);pointer-events:none;z-index:2
+}
+#library.railLeaving{left:0}
+#filesRail.railLeaving{right:0}
+#desk.slidingRail{background:var(--rail)}
+#desk.slidingRail #viewer{overflow:visible}
+#app #desk>.railMoving{z-index:4;will-change:translate}
+#app #desk>#library.railMoving{overflow:visible}
+#app #desk>.railMoving:not(.drawer){box-shadow:0 0 20px var(--shadow)}
+#app #desk>.railEdge{z-index:5}
+#app #desk>.railLeaving+#leftSplit,#app #desk:has(>#filesRail.railLeaving)>#rightSplit{
+    visibility:visible!important;pointer-events:none
+}
+#app #desk .boardHead>#libraryToggle{margin-left:-5px}
+#app #desk #library.railMoving #libraryToggle{position:relative;z-index:2;background:var(--rail)}
+#library.railLeaving #directoryHead::before{content:'';flex:none;width:29px}
+#library.railMoving #directoryHead h2{pointer-events:none}
+#desk.slidingRail .boardHead{position:relative;background:var(--bg)}
+#desk.slidingRail .boardHead>#libraryToggle{z-index:6;position:relative;background:var(--bg)}
+#desk.slidingRail #filebox.tiles{overflow-anchor:none;overflow-x:hidden}
+#desk.slidingRail .panelTools{background:var(--bg)}
+#app #libraryToggle .ico,#app #infoToggle .ico{transition:color .18s}
+#app #taskToggle svg{transition:transform 220ms cubic-bezier(.22,.72,.24,1)}
 #app.slim header{gap:4px;padding:0 6px;height:50px}
 #app.slim .brand,#app.slim #local,#app.slim header .vl,#app.slim header nav button>.ico,#app.slim nav .chip:not(#pending),#app.slim .status{display:none}
 #app.slim #settings{font-size:0;padding:5px;gap:0;flex:none}
@@ -88,6 +115,10 @@
 #app.slim #tasks .bt{gap:5px}
 #app #filesRail .tiles .empty{grid-column:1/-1}
 #app #stage .canvas img{filter:drop-shadow(0 8px 14px #0002)}
+#desk>.previewFlight{position:absolute;pointer-events:none;z-index:4;overflow:hidden;filter:drop-shadow(0 6px 11px #0002)}
+#desk>.previewFlight>:is(img,svg){display:block;width:100%;height:100%;object-fit:contain}
+#desk>.lastPhoto{position:absolute;z-index:1;pointer-events:none;background:var(--bg)}
+#desk>.lastPhoto img{width:100%;height:100%;display:block;object-fit:contain}
 
 #app #local{white-space:nowrap;flex:none}
 #app:not(.slim) header nav{gap:clamp(4px,.7vw,15px)}
@@ -266,6 +297,7 @@
 #app .split.horizontal:before{inset:-3px 0}
 #app .split.horizontal:after{inset:3px 0}
 #app .split:is(:hover,.drag):after{inset:0 1px;background:var(--p)}
+#app .split.drag.snapped:after{inset:0;border-radius:3px;box-shadow:0 0 0 3px var(--tint)}
 #app .split.horizontal:is(:hover,.drag):after{inset:2px 0}
 #app.resizing *{user-select:none!important}
 #app #library,#app #filesRail,#app .mailList,#app #filesRail #tasks{border:0}
@@ -296,7 +328,8 @@
 
 #history .operations{flex-wrap:wrap}
 @container directory (max-width:235px){
-    #history #mkdir,#history #quickNote,#history #addFiles{padding-inline:3px}
+    #history #mkdir,#history #quickNote,#history #addFiles{padding-inline:6px}
+    #history #addFiles{padding-inline:9px}
     #history #mkdir .ico,#history #quickNote .ico,#history #addFiles .ico{display:none}
 }
 #newRow{margin:4px 0;color:var(--p)}

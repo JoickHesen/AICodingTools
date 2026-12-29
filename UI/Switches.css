@@ -1,0 +1,63 @@
+/* Position and deformation share one value so interrupted toggles reverse
+   from the current shape. The actual input remains the focus and hit target. */
+@property --nexus-switch-progress {
+    syntax:"<number>";
+    inherits:false;
+    initial-value:0;
+}
+
+#app .config label.option:has(>input[type=checkbox]){cursor:pointer;flex-wrap:nowrap}
+#app #deep{gap:5px}
+
+/* Leave Windows' native checkboxes intact in high contrast mode. */
+@media (forced-colors:none){
+    #app #deep>#recursive{--switch-height:17px;--travel:11px}
+    #app #dialog #high{--switch-height:20px;--travel:14px}
+    #app .config .option>input[type=checkbox]{--switch-height:22px;--travel:16px}
+    #app :is(.config .option>input[type=checkbox],#deep>#recursive,#dialog #high){
+        appearance:none;position:relative;flex:none;margin:0;padding:0;border:0;
+        width:calc(var(--switch-height) + var(--travel));height:var(--switch-height);
+        border-radius:99px;cursor:pointer;
+        background:linear-gradient(170deg,#ffffff25,transparent 48%,#0001),
+            color-mix(in srgb,var(--dim) 66%,var(--rail));
+        box-shadow:inset 0 1.5px 3px #14213a36,inset 0 -1px 1px #fff4,
+            inset 0 0 0 1px #17274a22,0 1px 1px #fff1;
+        transition:background-color 170ms ease-out,box-shadow 140ms ease-out
+    }
+    #app :is(.config .option>input[type=checkbox],#deep>#recursive,#dialog #high):checked{
+        background-color:var(--p)
+    }
+    #app[data-tone=dark] :is(.config .option>input[type=checkbox],#deep>#recursive,#dialog #high):checked{
+        background-color:color-mix(in srgb,var(--p) 75%,#161929)
+    }
+    #app :is(.config .option>input[type=checkbox],#deep>#recursive,#dialog #high):hover{
+        box-shadow:inset 0 1px 2px #14213a33,inset 0 -1px 1px #fff5,
+            inset 0 0 0 1px #ffffff38,0 0 0 3px var(--tint)
+    }
+    #app :is(.config .option>input[type=checkbox],#deep>#recursive,#dialog #high):focus-visible{
+        outline:2px solid var(--p);outline-offset:2px
+    }
+    #app :is(.config .option>input[type=checkbox],#deep>#recursive,#dialog #high)::before{
+        content:"";position:absolute;top:2px;left:2px;pointer-events:none;
+        height:calc(var(--switch-height) - 4px);aspect-ratio:1;border-radius:50%;
+        background:radial-gradient(ellipse at 36% 12%,#fff 8%,transparent 57%),
+            linear-gradient(165deg,#ffffffea 32%,#ffffffa6 69%,#fffffff5);
+        box-shadow:0 1px 3px #07113155,0 .5px 1px #07113133,
+            inset 0 0 0 1px #ffffffd9,inset 0 -2px 3px #ffffff80;
+        --stretch:calc(var(--nexus-switch-progress) * (1 - var(--nexus-switch-progress)));
+        translate:calc(var(--travel) * var(--nexus-switch-progress)) 0;
+        transform:scale(calc(1 + 1.28 * var(--stretch)),calc(1 - .36 * var(--stretch)))
+    }
+    #app :is(.config .option>input[type=checkbox],#deep>#recursive,#dialog #high):checked::before{
+        --nexus-switch-progress:1
+    }
+    @media (prefers-reduced-motion:no-preference){
+        html:not(.reduceMotion) #app :is(.config .option>input[type=checkbox],#deep>#recursive,#dialog #high)::before{
+            transition:--nexus-switch-progress 380ms linear(0,.04 5%,.18 11%,.5 19%,.83 28%,
+                1.02 36%,1.08 44%,1.045 53%,.978 68%,1.006 86%,1),scale 140ms ease-out
+        }
+        html:not(.reduceMotion) #app :is(.config .option>input[type=checkbox],#deep>#recursive,#dialog #high):active::before{
+            scale:1.15 .92;transition-duration:380ms,65ms
+        }
+    }
+}
