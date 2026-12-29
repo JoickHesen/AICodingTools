@@ -6,7 +6,7 @@
   "compilationOptions": {},
   "targets": {
     ".NETCoreApp,Version=v10.0": {
-      "NexusStudio/1.3.0": {
+      "NexusStudio/1.0.0": {
         "dependencies": {
           "ACadSharp": "3.8.67",
           "Microsoft.Web.WebView2": "1.0.4402.50",
@@ -76,7 +76,7 @@
     }
   },
   "libraries": {
-    "NexusStudio/1.3.0": {
+    "NexusStudio/1.0.0": {
       "type": "project",
       "serviceable": false,
       "sha512": ""

@@ -1,21 +1,12 @@
-# Nexus Studio 1.3.0 · Windows x64
+# Nexus Studio v1.0.0 · Windows x64
 
-**[选择版本下载](https://github.com/JoickHesen/AICodingTools/releases)**　·　[使用说明与对应源码](https://github.com/JoickHesen/AICodingTools/tree/b46841d1d11c03eb1f6c0d51acaac7b8616219c5)
-
-| Windows x64 版本 | 主要变化 | 下载 |
-| --- | --- | --- |
-| [1.3.0](https://github.com/JoickHesen/AICodingTools/releases/tag/v1.3.0) | UE 工程分析、蓝图节点、VS Code 定位和文件夹预览 | [安装版](https://github.com/JoickHesen/AICodingTools/releases/download/v1.3.0/NexusStudio-1.3.0-Setup.exe) · [便携版](https://github.com/JoickHesen/AICodingTools/releases/download/v1.3.0/NexusStudio-1.3.0-Portable.zip) |
-| [1.2.0](https://github.com/JoickHesen/AICodingTools/releases/tag/v1.2.0) | 场景工具箱与性能分析演示 | [便携版](https://github.com/JoickHesen/AICodingTools/releases/download/v1.2.0/NexusStudio-1.2.0-Portable.zip) |
-| [1.1.1](https://github.com/JoickHesen/AICodingTools/releases/tag/v1.1.1) | 更新应用图标 | [便携版](https://github.com/JoickHesen/AICodingTools/releases/download/v1.1.1/NexusStudio-1.1.1-Portable.zip) |
-| [1.1.0](https://github.com/JoickHesen/AICodingTools/releases/tag/v1.1.0) | AI 协同收件箱与外观设置 | [便携版](https://github.com/JoickHesen/AICodingTools/releases/download/v1.1.0/NexusStudio-1.1.0-Portable.zip) |
-| [1.0.1](https://github.com/JoickHesen/AICodingTools/releases/tag/v1.0.1) | 更名为 Nexus Studio | [便携版](https://github.com/JoickHesen/AICodingTools/releases/download/v1.0.1/NexusStudio-1.0.1-Portable.zip) |
-| [1.0.0](https://github.com/JoickHesen/AICodingTools/releases/tag/v1.0.0) | 弧光工作台初版 | [便携版](https://github.com/JoickHesen/AICodingTools/releases/download/v1.0.0/ArcStudio-1.0.0-Portable.zip) |
+**[下载页](https://github.com/JoickHesen/AICodingTools/releases/tag/v1.0.0)** · [安装版 EXE](https://github.com/JoickHesen/AICodingTools/releases/download/v1.0.0/NexusStudio-1.0.0-Setup.exe) · [便携版 ZIP](https://github.com/JoickHesen/AICodingTools/releases/download/v1.0.0/NexusStudio-1.0.0-Portable.zip) · [使用说明与对应源码](https://github.com/JoickHesen/AICodingTools/tree/8f49f0fc9d8b609607f369f63d46142b1e8a24bb)
 
 ## 开始使用
 
 1. 安装 [.NET 10 桌面运行时 x64](https://dotnet.microsoft.com/download/dotnet/10.0) 和 [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)。
-2. 安装版会创建开始菜单入口。便携版请完整解压到独立的可写目录，双击 `NexusStudio.exe`。1.0.0 的启动文件为 `ArcStudio.exe`。
-3. 点击「工作目录」旁的「＋」添加本机文件夹。文件和待办可离线使用。AI 协同需要本机 Orca，部分文档和媒体预览需要[额外组件](https://github.com/JoickHesen/AICodingTools/blob/b46841d1d11c03eb1f6c0d51acaac7b8616219c5/PreviewDependencies.md)。
+2. 安装版会创建开始菜单入口。使用便携版时，请将整个 ZIP 解压到独立的可写目录，保留 DLL、JSON、`Reader.py` 和 `runtimes` 目录，双击 `NexusStudio.exe`。
+3. 点击「工作目录」旁的「＋」添加本机文件夹。文件和待办可离线使用。AI 协同需要本机 Orca，部分文档和媒体预览需要[额外组件](https://github.com/JoickHesen/AICodingTools/blob/8f49f0fc9d8b609607f369f63d46142b1e8a24bb/PreviewDependencies.md)。
 
 ## 使用新版
 
@@ -26,6 +17,6 @@
 
 ## 升级与校验
 
-升级前请退出应用，备份并保留原来的 `Data` 目录。普通解压版将数据保存在程序旁。如果程序放在 `Releases\<版本>`，数据位于与 `Releases` 同级的 `Data`。本分支可直接下载，内置更新器单独检查 GitHub 正式发布的版本。
+使用过编号更高的测试版时，请先退出应用并备份 `Data`，再手动安装或解压到新目录。普通解压版将数据保存在程序旁。如果程序放在 `Releases\<版本>`，数据位于与 `Releases` 同级的 `Data`。本分支可直接下载，内置更新器单独检查 GitHub 正式发布的版本。
 
 应用程序未签名。`SHA256SUMS.txt` 列出了 13 个程序和运行依赖文件的 SHA-256。第三方许可见 `WebView2-LICENSE.txt`、`WebView2-NOTICE.txt`、`ACadSharp-LICENSE.txt` 和 [Microsoft Windows SDK 许可](https://aka.ms/WinSDKLicenseURL)。
