@@ -558,6 +558,9 @@ internal sealed partial class MainWindow {
                 WriteResult("PASSED\n"+string.Join("\n",lines));return;
             }
             if(Environment.GetEnvironmentVariable("NEXUS_COLORS")=="1"){
+                await Eval("$('help').click()");
+                Ok(await Eval($"$('dialog').innerText.includes('Nexus Studio · v{Updater.Current}')")=="true","help version matches assembly");
+                await Eval("closeModal()");
                 await Eval("""
                     show(0);settings();document.querySelector('[data-theme=light]').click();$('openColors').click();
                     window.tintPart=(part,key,value)=>{
@@ -2287,7 +2290,7 @@ internal sealed partial class MainWindow {
             Ok(Icon!=null && await Eval("document.querySelector('.brand svg').viewBox.baseVal.width===96 && document.querySelectorAll('.brand linearGradient').length===3 && document.querySelectorAll('.brand path').length===3")=="true","window and header icon loaded");
             Ok(Resource("Graph").Contains("Nexus Studio") && Resource("Lighting").Contains("Nexus Studio"),"demo titles");
             await Eval("$('help').click()");
-            Ok(await Eval("document.body.innerText.includes('Nexus Studio · v1.3.0')")=="true","help name and version");
+            Ok(await Eval($"document.body.innerText.includes('Nexus Studio · v{Updater.Current}')")=="true","help name and version");
             await Eval("closeModal()");
             await Eval("document.querySelector('#quick').value='检查主展厅灯光';document.querySelector('#quickSave').click()");
             await WaitFor("prefs.todos.length===1");
