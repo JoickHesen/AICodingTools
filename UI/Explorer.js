@@ -204,13 +204,13 @@ function folderInfo(){
             row('格式','<span class="propValue" id="fileFormat">'+safe((ext?ext.toUpperCase():'无扩展名')+' · '+file.kind)+'</span>'):
             row('大小','<span id="dirSize">待计算</span>',btn('recount','reset','重新计算大小'))+
             row('包含','<span class="propValue" id="dirCount">—</span>'))+
-        row('修改时间','<span class="propValue" id="dirTime">'+(date?fmtDate(date):'—')+'</span>')+
+        row('修改时间','<span class="propValue" id="dirTime">'+fmtDate(date,true,true)+'</span>')+
         row('工作任务','<button class="propValue" id="bound"></button>',btn('bindTask','link','关联或管理工作任务'))+
         row('关联待办','<button class="propValue" id="linkStats"></button>',btn('attachTodo','plus','新建关联待办'))+
         row('备注','<span id="folderNote" class="propValue"></span>',btn('editFolderNote','pencil','编辑备注')))
     const note=noteDraft.get(path)??prefs.notes[path]??''
     $('folderNote').textContent=noteDraft.has(path)?'（未保存）'+note:note||'暂无备注'
-    if(!file&&!date&&!loadingFolder)rpc('folderDate',{path}).then(ms=>{if(infoPath===path)$('dirTime').textContent=fmtDate(ms)}).catch(()=>{})
+    if(!file&&!date&&!loadingFolder)rpc('folderDate',{path}).then(ms=>{if(infoPath===path)$('dirTime').textContent=fmtDate(ms,true,true)}).catch(()=>{})
     action('editFolderNote',()=>{
         modal(file?'文件备注':'文件夹备注','<textarea class="inp" id="fnote" maxlength="4000" rows="6"></textarea>'+ending('保存'))
         $('fnote').value=note;$('fnote').focus()

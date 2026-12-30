@@ -940,10 +940,14 @@ internal sealed partial class MainWindow {
                 Ok(await Eval("""
                     infoPath===sel.path&&$('filesRail').querySelector('h2').textContent==='文件属性'&&
                     $('dirPathText').textContent===sel.path&&$('fileSize').textContent==='4 B'&&
-                    $('fileFormat').textContent==='HTML · '+sel.kind&&$('dirTime').textContent===fmtDate(sel.updated)&&
+                    $('fileFormat').textContent==='HTML · '+sel.kind&&/^\d{2}-\d{2} \d{2}:\d{2}$/.test($('dirTime').textContent)&&
+                    $('dirTime').textContent===fmtDate(sel.updated,true,true)&&
                     $('folderInfo').querySelector('.folderTitle text').textContent==='5'&&!$('recount')&&!$('dirCount')
                     """)=="true","single click shows HTML file properties");
                 await Capture("FileProperties");
+                await Eval("all('[data-file]').find(b=>base(b.title)==='设计文档').click()");
+                Ok(await Eval(@"sel.isDir&&/^\d{2}-\d{2} \d{2}:\d{2}$/.test($('dirTime').textContent)")=="true","today's folder properties include date and time");
+                await Eval("all('[data-file]').find(b=>b.title.endsWith('.html')).click()");
                 await Eval("all('[data-file]').find(b=>b.title.endsWith('.pdf')).dispatchEvent(new MouseEvent('click',{ctrlKey:true,bubbles:true}))");
                 Ok(await Eval("picked.size===2&&infoPath===current&&!!$('recount')&&!$('fileFormat')")=="true","multiple selection restores directory properties");
                 await Eval("all('[data-leaf]').find(b=>b.title.endsWith('.js')).click()");

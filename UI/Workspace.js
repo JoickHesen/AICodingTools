@@ -63,9 +63,10 @@ function onAccept(fn){
 function empty(s,icon='folder'){return '<div class="empty">'+ic(icon)+safe(s)+'</div>'}
 const fileTime=new Intl.DateTimeFormat('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false});
 const fileOrder=new Intl.Collator('zh-CN',{numeric:true});
-function fmtDate(ms,time=true){
+function fmtDate(ms,time=true,includeToday=false){
     if(!ms)return '—';let d=new Date(ms),now=new Date(),t=fileTime.format(d);
-    return d.toDateString()===now.toDateString()?t:(now.getFullYear()===d.getFullYear()?'':d.getFullYear()+'-')+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')+(time?' '+t:'')
+    if(!includeToday&&d.toDateString()===now.toDateString())return t;
+    return (now.getFullYear()===d.getFullYear()?'':d.getFullYear()+'-')+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')+(time?' '+t:'')
 }
 function bytes(size){let k=0;while(size>=1024&&k<4){size/=1024;k++}return (k?size.toFixed(size>=100?0:1):size)+' '+['B','KB','MB','GB','TB'][k]}
 const base=p=>p.split('\\').filter(Boolean).pop()||p, under=(p,r)=>p.toLowerCase()===r.toLowerCase()||p.toLowerCase().startsWith((r.endsWith('\\')?r:r+'\\').toLowerCase());
