@@ -31,7 +31,8 @@ internal sealed partial class Workspace {
             if(ext is not (".pdf" or ".jpg" or ".jpeg" or ".png" or ".bmp" or ".webp" or ".gif" or ".tif" or ".tiff"))
                 return Skip("暂不支持此格式的内嵌预览");
             using var file=File.OpenRead(p);
-            if(file.Length>(thumb?12:64)*1024*1024)return Skip("文件过大，已跳过解码（上限 64 MB）");
+            int maxMB=thumb?12:64;
+            if(file.Length>maxMB*1024*1024)return Skip($"文件过大，已跳过解码（上限 {maxMB} MB）");
             using var input=file.AsRandomAccessStream();
             using var output=new InMemoryRandomAccessStream();
             uint pages=1,limit=thumb?336u:2200u;
@@ -48,7 +49,10 @@ internal sealed partial class Workspace {
             }else{
                 var decoder=await BitmapDecoder.CreateAsync(input);
                 uint w=decoder.PixelWidth,h=decoder.PixelHeight;
-                if((ulong)w*h>(thumb?16000000UL:40000000UL))return Skip("像素过多，已停止解码");
+                // The JPEG decoder supports downscaling during decode. Keep tighter limits for other codecs.
+                ulong maxPixels=decoder.DecoderInformation.CodecId==BitmapDecoder.JpegDecoderId
+                    ?64000000UL:thumb?16000000UL:40000000UL;
+                if((ulong)w*h>maxPixels)return Skip("像素过多，已停止解码");
                 dimensions=$"{w} × {h}";
                 double scale=Math.Min(1,(double)limit/Math.Max(w,h));
                 using var bitmap=await decoder.GetSoftwareBitmapAsync(BitmapPixelFormat.Bgra8,BitmapAlphaMode.Premultiplied,

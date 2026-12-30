@@ -18,6 +18,11 @@ internal sealed partial class MainWindow {
         string p=Path.Combine(Lab,"Temp","Verify-"+Guid.NewGuid().ToString("N")[..8]);
         TestRoots=[Path.Combine(p,"工作文件"),Path.Combine(p,"项目资产")];
         foreach(var r in TestRoots)Directory.CreateDirectory(r);
+        if(Environment.GetEnvironmentVariable("NEXUS_JPEG_TEST")=="1"){
+            foreach(var sample in Directory.GetFiles(Path.Combine(Lab,"Temp","Samples"),"*.jpg"))
+                File.Copy(sample,Path.Combine(TestRoots[0],Path.GetFileName(sample)));
+            return Path.Combine(p,"Data");
+        }
         if(Environment.GetEnvironmentVariable("NEXUS_FILE_ICONS")=="1"){
             Directory.CreateDirectory(Path.Combine(TestRoots[0],"01 Meta XR 模拟环境与交互测试说明"));
             File.WriteAllText(Path.Combine(TestRoots[0],"展厅交互体验设计方案与技术说明（评审稿）.docx"),"test");
@@ -557,6 +562,15 @@ internal sealed partial class MainWindow {
                 await WaitFor("settledAt(0)&&!document.documentElement.classList.contains('pageFading')");
                 Ok(await Eval("($('p3').click(),settledAt(3)&&!$('mailarea').hidden&&!window.lastError)")=="true","reduced motion interrupts a fade and then changes instantly");
                 WriteResult("PASSED\n"+string.Join("\n",lines));return;
+            }
+            if(Environment.GetEnvironmentVariable("NEXUS_JPEG_TEST")=="1"){
+                await Eval("show(0)");
+                await WaitFor("display.length>0&&all('#filebox img.thumb').filter(i=>i.naturalWidth>0).length===display.length");
+                Ok(await Eval("all('#filebox img.thumb').every(i=>Math.max(i.naturalWidth,i.naturalHeight)<=336)")=="true","all JPEG thumbnails loaded within 336px");
+                await Eval("window.largePreview=null;rpc('preview',{path:display.find(f=>f.name==='large.jpg').path,thumb:false,page:0}).then(r=>largePreview=r)");
+                await WaitFor("!!window.largePreview");
+                Ok(await Eval("!!largePreview.image")=="true","large JPEG preview "+await Eval("largePreview.dimensions"));
+                WriteResult("PASSED\n"+await Eval("display.length")+" thumbnails\n"+string.Join("\n",lines));return;
             }
             if(Environment.GetEnvironmentVariable("NEXUS_COLORS")=="1"){
                 await Eval("$('help').click()");
