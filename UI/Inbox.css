@@ -27,6 +27,7 @@
 #reader .turn>b{color:var(--p)}
 #reader .turn.mine{background:var(--tint);border-radius:12px;padding:8px 15px;margin:6px 0 0 auto;width:fit-content;max-width:88%}
 #app #reader .rich{font-size:14px;line-height:1.65;color:var(--white);white-space:normal;margin-top:6px;overflow-wrap:anywhere}
+#app #reader .turn.mine>.rich{margin-top:0}
 #reader .rich>div{white-space:pre-wrap}
 .rich h4{font-size:16px;margin:8px 0 4px}
 .rich button.ref{display:inline;text-decoration:underline;padding:0 3px;white-space:normal;text-align:left}

@@ -404,7 +404,7 @@ function drawFiles(){
         bindEntry(b,f);
         action('more'+i,b.oncontextmenu)
     });
-    decorateFiles();mountFolderDraft(false,editingCard);
+    resetCaptionMotion();decorateFiles();mountFolderDraft(false,editingCard);
     if(tiles)loadThumbs();
     if(sel?.path===active)document.querySelector('.file.chosen')?.scrollIntoView({block:'nearest'})
 }

@@ -19,6 +19,7 @@ internal sealed partial class MainWindow {
         TestRoots=[Path.Combine(p,"工作文件"),Path.Combine(p,"项目资产")];
         foreach(var r in TestRoots)Directory.CreateDirectory(r);
         if(Environment.GetEnvironmentVariable("NEXUS_FILE_ICONS")=="1"){
+            Directory.CreateDirectory(Path.Combine(TestRoots[0],"01 Meta XR 模拟环境与交互测试说明"));
             File.WriteAllText(Path.Combine(TestRoots[0],"展厅交互体验设计方案与技术说明（评审稿）.docx"),"test");
             foreach(var ext in new[]{"docx","pptx","cpp","py","html","js","custom"})
                 File.WriteAllText(Path.Combine(TestRoots[0],"示例."+ext),"test");
@@ -918,6 +919,23 @@ internal sealed partial class MainWindow {
             if(Environment.GetEnvironmentVariable("NEXUS_FILE_ICONS")=="1"){
                 await Eval("show(0);window.iconAt=ext=>all('[data-file]')[display.findIndex(f=>f.name.endsWith('.'+ext))]?.querySelector('.formatGlyph text')?.textContent");
                 await WaitFor("iconAt('docx')==='W'");
+                await Eval("""
+                    window.captionOf=name=>all('[data-file] .fname').find(el=>el.textContent.startsWith(name)).firstElementChild;
+                    window.longCaption=captionOf('01 Meta XR');
+                    """);
+                await WaitFor("captionMotions.has(longCaption)&&captionMotions.has(captionOf('展厅交互'))");
+                Ok(await Eval("!captionMotions.has(captionOf('设计文档'))&&!captionMotions.has(captionOf('展厅交互').nextElementSibling)")=="true","short folder and extension stay still");
+                await Eval("longCaption.dispatchEvent(new MouseEvent('mouseenter'));captionMotions.get(longCaption).currentTime=captionMotions.get(longCaption).effect.getTiming().duration");
+                await WaitFor("captionMotions.get(longCaption).playState==='paused'");
+                Ok(await Eval("Math.abs(longCaption.getBoundingClientRect().right-longCaption.firstElementChild.getBoundingClientRect().right)<2")=="true","scroll reaches final character");
+                await Eval("longCaption.dispatchEvent(new MouseEvent('mouseleave'))");
+                await WaitFor("captionMotions.get(longCaption).playState==='running'");
+                await Eval("renameInline(display.find(f=>f.name.startsWith('01 Meta XR')))");
+                await WaitFor("!!$('renameInput')&&!captionMotions.has(longCaption)");
+                await Eval("$('renameInput').dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}))");
+                await WaitFor("!$('renameInput')&&captionMotions.has(captionOf('01 Meta XR'))");
+                await Eval("applyLook({...prefs,reduceMotion:true})");
+                Ok(await Eval("!captionMotions.size&&!longCaption.firstElementChild.getAnimations().length")=="true","reduced motion stops captions");
                 await Eval("applyLook({...prefs,theme:'light'});all('[data-file]').find(b=>b.title.endsWith('.html')).click()");
                 Ok(await Eval("""
                     infoPath===sel.path&&$('filesRail').querySelector('h2').textContent==='文件属性'&&
@@ -2207,6 +2225,11 @@ internal sealed partial class MainWindow {
                     ];loadConversation(feed.items[0],sampleHistory);
                     """);
                 await WaitFor("$('messages').querySelector('table')");
+                Ok(await Eval("""
+                    document.querySelector('#messages .mine').textContent.startsWith('希望点开目录')&&
+                    getComputedStyle(document.querySelector('#messages .mine>.rich')).marginTop==='0px'&&
+                    document.querySelector('#messages .turn:not(.mine)>b').textContent===agentType(feed.items[0])
+                    """)=="true","own messages start with content and assistant keeps its name");
                 Ok(await Eval("all('#messages .turn').length===2&&all('#messages strong').length===1&&all('#messages code').length===1&&!richText('<img src=x>').includes('<img')")=="true","history markdown and escaping");
                 Ok(await Eval("richText('[网页](https://example.com)').includes('data-reference')&&!richText('[危险](javascript:alert)').includes('data-reference')")=="true","only explicit web and file references");
                 await Capture("Collab");

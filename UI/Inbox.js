@@ -109,7 +109,11 @@ function loadConversation(n,readHistory=rpc){
             const list=await readHistory('history',{id:n.id,sid:n.session});
             if(!messages.isConnected||page!==3)return;
             if(!list.length){messages.textContent='暂无可显示的历史消息';return}
-            messages.innerHTML=list.map(m=>'<div class="turn '+(m.role==='user'?'mine':'')+'"><b>'+safe(m.role==='user'?'我':agentType(n))+'</b><div class="rich">'+richText(m.text)+'</div></div>').join('');
+            messages.innerHTML=list.map(m=>{
+                const mine=m.role==='user';
+                const sender=mine?'':'<b>'+safe(agentType(n))+'</b>';
+                return '<div class="turn'+(mine?' mine':'')+'">'+sender+'<div class="rich">'+richText(m.text)+'</div></div>';
+            }).join('');
             deliveries();
             $('notificationLog').open=n.status==='待处理';
             if(n.status!=='待处理'&&pane.scrollTop===0){

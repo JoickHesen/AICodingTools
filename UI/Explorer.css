@@ -104,7 +104,8 @@
     stroke:color-mix(in srgb,currentColor 42%,#e9eef7)
 }
 #app #filebox .badge{background:transparent}
-#app #filebox .file .fname:has(.suffix){display:flex;align-items:baseline}
+#app #filebox .file .fname{display:flex;align-items:baseline}
+html:not(.reduceMotion) #filebox .captionClip>span{display:block;width:max-content}
 #filebox .fname .suffix{flex:none;max-width:48%;color:var(--dim)}
 #filebox .file.chosen .suffix{color:var(--sub)}
 #filebox.tiles .file .fname{justify-content:center}

@@ -100,18 +100,59 @@ function refreshPathMotion(){
     const viewport=$('dirPath'),text=$('dirPathText')
     pathMotion?.cancel()
     pathMotion=null
-    if(!motionOK()||!viewport?.clientWidth||!text)return
+    if(viewport&&text)pathMotion=scrollOverflow(viewport,text)
+}
+function scrollOverflow(viewport,text){
+    if(!motionOK()||!viewport.clientWidth)return null
     const distance=text.offsetWidth-viewport.clientWidth
-    if(distance<=0)return
+    if(distance<=0)return null
     const duration=2400+distance*32
-    pathMotion=text.animate([
+    const animation=text.animate([
         {transform:'translateX(0)',offset:0},
         {transform:'translateX(0)',offset:1200/duration},
         {transform:'translateX(-'+distance+'px)',offset:1-1200/duration},
         {transform:'translateX(-'+distance+'px)',offset:1}
     ],{duration,iterations:Infinity,direction:'alternate',easing:'linear'})
-    if(viewport.matches(':hover'))pathMotion.pause()
+    if(viewport.matches(':hover'))animation.pause()
+    return animation
 }
+// Only measure names that are visible in the grid or list.
+const captionMotions=new Map()
+function stopCaption(clip){
+    const animation=captionMotions.get(clip)
+    if(!animation)return
+    animation.cancel()
+    clip.onmouseenter=clip.onmouseleave=null
+    captionMotions.delete(clip)
+}
+const captionResize=new ResizeObserver(entries=>{
+    for(const {target:clip} of entries){
+        stopCaption(clip)
+        if(!clip.isConnected)continue
+        const animation=scrollOverflow(clip,clip.firstElementChild)
+        if(animation){
+            captionMotions.set(clip,animation)
+            clip.onmouseenter=()=>animation.pause()
+            clip.onmouseleave=()=>animation.play()
+        }
+    }
+})
+const captionVisibility=new IntersectionObserver(entries=>{
+    for(const {target,isIntersecting} of entries){
+        if(!target.isConnected||!motionOK())continue
+        for(const clip of target.children){
+            if(isIntersecting)captionResize.observe(clip)
+            else{captionResize.unobserve(clip);stopCaption(clip)}
+        }
+    }
+})
+function resetCaptionMotion(){
+    captionVisibility.disconnect()
+    captionResize.disconnect()
+    for(const clip of captionMotions.keys())stopCaption(clip)
+    if(motionOK())all('#filebox .fname').forEach(label=>captionVisibility.observe(label))
+}
+window.addEventListener('motionchange',resetCaptionMotion)
 const pathObserver=new ResizeObserver(refreshPathMotion)
 window.addEventListener('motionchange',refreshPathMotion)
 function bindPath(path){

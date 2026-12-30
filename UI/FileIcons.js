@@ -118,8 +118,9 @@ function fileIcon(f){
 }
 function fileCaption(f){
     const dot=f.name.lastIndexOf('.');
-    if(f.isDir||dot<=0||dot===f.name.length-1)return safe(f.name);
-    return '<span class="cut">'+safe(f.name.slice(0,dot))+'</span><span class="cut suffix">'+safe(f.name.slice(dot))+'</span>';
+    const part=(text,extra='')=>'<span class="cut captionClip'+extra+'"><span>'+safe(text)+'</span></span>';
+    if(f.isDir||dot<=0||dot===f.name.length-1)return part(f.name);
+    return part(f.name.slice(0,dot))+part(f.name.slice(dot),' suffix');
 }
 
 function setupFileIcons(){
